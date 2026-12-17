@@ -52,16 +52,21 @@ function drawSetup() {
             drawText(ctx, label, px + 12, py + 15, 14, s ? ThemeColors.sel_text : ThemeColors.text, s ? 1 : 0.6);
             py += 22;
         }
-        py += 14;
+        py += 6;
+        if (G.isHost && G.online) {
+            drawText(ctx, "Code de la salle", px, py + 14, 13, ThemeColors.text);
+            drawText(ctx, G.code || (G.netError ? "—" : "..."), px, py + 46, 34, G.code ? [255, 215, 90] : ThemeColors.text);
+            if (G.netError) py = drawParagraph(ctx, G.netError, px, py + 66, pw, 12, [255, 140, 120]) - 20;
+            py += 60;
+        }
+        py += 8;
         if (button(G.sent ? "En attente des autres..." : "Prêt", px, py, pw, 38, { enabled: !G.sent, primary: true })) {
             G.sent = true;
             clientSend({ type: "setup", name: "", cls: G.cls });
         }
         py += 46;
         if (G.isHost) {
-            const hw = G.canInvite ? (pw - 6) / 2 : pw;
-            if (G.canInvite && button("Inviter", px, py, hw, 38)) invite();
-            if (button("Lancer", px + (G.canInvite ? hw + 6 : 0), py, hw, 38, { enabled: G.sent, primary: true })) {
+            if (button("Lancer", px, py, pw, 38, { enabled: G.sent, primary: true })) {
                 const problem = G.host.start();
                 if (problem) notify(problem);
             }

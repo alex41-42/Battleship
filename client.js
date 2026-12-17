@@ -8,7 +8,8 @@ const G = {
     seat: -1, cls: "croiseur",
     sent: false,      // classe validée, en attente des autres
     lobby: [],        // sièges vus par le salon
-    host: null, uplink: null, isHost: false, canInvite: false,
+    host: null, uplink: null, isHost: false, online: false,
+    code: null, netError: "", // code de salle (hôte en ligne)
     notice: "", noticeAt: 0,
 };
 
@@ -16,7 +17,7 @@ function notify(text) { G.notice = text; G.noticeAt = performance.now(); }
 
 /** Remet la session à zéro (retour au menu). */
 function resetClient() {
-    Object.assign(G, { seat: -1, sent: false, lobby: [], host: null, uplink: null, isHost: false, canInvite: false });
+    Object.assign(G, { seat: -1, sent: false, lobby: [], host: null, uplink: null, isHost: false, online: false, code: null, netError: "" });
     V.seat = -1;
     viewReset();
     camReset();

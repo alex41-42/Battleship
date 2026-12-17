@@ -30,13 +30,10 @@
                 background: #1d2130; color: #e8e9ed; border: 1px solid #2a2f40;
             }
             .pane button.primary { background: #5b8cff; border-color: #5b8cff; }
-            .pane textarea {
-                width: 100%; background: #1d2130; color: #e8e9ed; border: 1px solid #2a2f40;
-                border-radius: 8px; font: 11px monospace;
+            .pane input {
+                background: #1d2130; color: #e8e9ed; border: 1px solid #2a2f40; border-radius: 8px;
+                font: 600 22px monospace; letter-spacing: .25em; text-transform: uppercase; text-align: center; padding: 10px;
             }
-            .pane video { width: 100%; border-radius: 8px; }
-            .qr { align-self: center; background: #fff; color: #000; padding: 14px; border-radius: 10px; }
-            .qr img, .qr canvas { max-width: 100%; height: auto; }
             .status { color: #9aa0b4; margin: 0; min-height: 1.3em; }
         </style>
     </head>
@@ -44,39 +41,17 @@
         <canvas id="canvas"></canvas>
 
         <div id="overlay">
-            <section id="pane-invite" class="pane" hidden>
-                <h2>1. L'invité lit cette invitation</h2>
-                <div id="qr-offer" class="qr"></div>
-                <textarea id="offer-text" rows="3" readonly></textarea>
-                <button id="copy-offer">Copier le texte</button>
-                <h2>2. Scanne ou colle sa réponse</h2>
-                <button id="scan-answer">Activer la caméra</button>
-                <video id="video-answer" autoplay playsinline muted hidden></video>
-                <textarea id="paste-answer" rows="3" placeholder="Texte de la réponse"></textarea>
-                <button id="submit-answer" class="primary">Connecter ce joueur</button>
-                <p id="pair-status" class="status"></p>
-                <button id="btn-cancel">Annuler</button>
-            </section>
-
-            <section id="pane-join" class="pane" hidden>
-                <h2>1. Scanne ou colle l'invitation</h2>
-                <button id="scan-offer">Activer la caméra</button>
-                <video id="video-offer" autoplay playsinline muted hidden></video>
-                <textarea id="paste-offer" rows="3" placeholder="Texte de l'invitation"></textarea>
-                <button id="submit-offer" class="primary">Générer ma réponse</button>
-                <div id="answer-zone" class="pane" style="padding:0;border:0" hidden>
-                    <h2>2. Montre cette réponse à l'hôte</h2>
-                    <div id="qr-answer" class="qr"></div>
-                    <textarea id="answer-text" rows="3" readonly></textarea>
-                    <button id="copy-answer">Copier le texte</button>
-                </div>
+            <section id="pane-join" class="pane">
+                <h2>Rejoindre une partie</h2>
+                <input id="room-code" maxlength="8" autocomplete="off" spellcheck="false" placeholder="CODE (ex. K7QM2)">
+                <button id="btn-join" class="primary">Rejoindre</button>
                 <p id="join-status" class="status"></p>
                 <button id="btn-join-cancel">Annuler</button>
             </section>
         </div>
 
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.js"></script>
+        <!-- Seule dépendance : PeerJS (mise en relation WebRTC par code de salle) -->
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
         <!-- Moteur (sans DOM) : l'ordre compte, chaque fichier étend l'espace de noms BN. -->
         <!-- Moteur (sans DOM, testable sous Node) : l'ordre compte, chaque fichier étend BN. -->
         <script src="util.js"></script>
@@ -86,7 +61,6 @@
         <script src="bot.js"></script>
         <script src="host.js"></script>
         <script src="network.js"></script>
-        <script src="qr.js"></script>
         <!-- Interface (variables globales, comme ta base) -->
         <script src="globals.js"></script>
         <script src="draw.js"></script>

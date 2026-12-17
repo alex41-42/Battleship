@@ -1,165 +1,111 @@
 /**
- * pairing.js — Appairage WebRTC (offre/réponse par QR code ou copier-coller),
- * dans une petite fenêtre HTML par-dessus le canevas : saisir du texte et
- * scanner une caméra sont bien plus simples en DOM qu'à la main sur canvas.
- *
- * Topologie en étoile : chaque invité a UNE liaison avec l'hôte ; les invités
- * ne se parlent jamais entre eux.
+ * pairing.js — Création / connexion à une salle.
+ *   hôte   : le code de salle s'affiche dans le salon (setup.js) ; les invités le tapent.
+ *   invité : petite fenêtre HTML pour saisir le code (un champ texte est plus simple en DOM).
+ * Topologie en étoile : chaque invité n'a qu'UNE liaison, avec l'hôte.
  */
 const $ = (id) => document.getElementById(id);
 let overlayOpen = false;
-let pending = null;          // hôte : invitation en attente de réponse
-const links = new Set();     // hôte : toutes les liaisons ouvertes ou en cours
-let pairToken = 0;           // change à chaque retour au menu : ignore les réponses tardives
+const links = new Set();     // hôte : liaisons d'invités ouvertes
+let room = null;             // hôte : salle PeerJS ouverte
+let pingTimer = null;        // invité : signal de vie vers l'hôte
+let watchTimer = null;       // hôte : surveille les signaux de vie
+const ALIVE_EVERY = 2000, ALIVE_TIMEOUT = 7000; // un onglet fermé n'est pas toujours signalé par WebRTC : on mesure le silence
+let pairToken = 0;           // change à chaque retour au menu : ignore les événements tardifs
 
-function showOverlay(which) {
-    overlayOpen = Boolean(which);
-    $("overlay").style.display = which ? "flex" : "none";
-    $("pane-invite").hidden = which !== "invite";
-    $("pane-join").hidden = which !== "join";
+function showJoin(on) {
+    overlayOpen = on;
+    $("overlay").style.display = on ? "flex" : "none";
+    if (on) { $("room-code").focus(); }
 }
 
 function returnToMenu(message) {
     pairToken++;
-    BN.QR.stop();
+    clearInterval(pingTimer); clearInterval(watchTimer);
     G.host?.close();
+    room?.close(); room = null;
     links.forEach((l) => l.close());
     links.clear();
     G.uplink?.close();
-    pending = null;
-    for (const id of ["offer-text", "paste-answer", "paste-offer", "answer-text"]) $(id).value = "";
-    showOverlay(null);
+    showJoin(false);
     resetClient();
     state = "Menu";
     if (message) notify(message);
 }
 
-/** Solo (inviting = false) ou hôte : le joueur local prend le premier siège. */
-function startHost(inviting) {
+/** Solo (online = false) ou hôte (online = true) : le joueur local prend le premier siège. */
+function startHost(online) {
     returnToMenu();
     G.host = BN.createHost();
     G.isHost = true;
-    G.canInvite = inviting;
+    G.online = online;
+    G.code = null;
     G.host.join(clientReceive); // le siège arrive par le message « seat »
     state = "Setup";
-    if (inviting) notify("Invite jusqu'à 3 joueurs, puis lance la partie.");
-}
-
-// ----- hôte : inviter un joueur -----
-function cancelInvite() {
-    BN.QR.stop();
-    if (pending) { pending.close(); links.delete(pending); pending = null; }
-    showOverlay(null);
-}
-
-async function invite() {
-    cancelInvite();
-    if (links.size >= Cfg.PLAYERS - 1) return notify("La partie est complète.");
+    if (!online) return;
     const mine = pairToken;
-    let seat = -1;
-    const session = BN.Network.createSession({
-        onOpen: () => {
-            seat = G.host.join(session.send);
-            if (pending === session) { pending = null; BN.QR.stop(); showOverlay(null); }
-            if (seat < 0) { session.close(); links.delete(session); return notify("Invitation arrivée trop tard."); }
-            notify("Joueur connecté.");
-        },
-        onMessage: (msg) => {
-            if (msg?.type !== "bye") return G.host?.receive(seat, msg);
-            session.close(); // l'invité annonce son départ : plus fiable que la fermeture WebRTC
-            links.delete(session);
-            G.host?.leave(seat);
-            notify("Un joueur s'est déconnecté.");
-        },
-        onClose: () => {
-            links.delete(session);
-            if (pending === session) { pending = null; showOverlay(null); return notify("La connexion a échoué."); }
-            G.host?.leave(seat);
-            notify("Un joueur s'est déconnecté.");
+    room = BN.Network.host({
+        onReady: (code) => { if (mine === pairToken) G.code = code; },
+        onError: (text) => { if (mine === pairToken) { G.code = null; G.netError = text; } },
+        onGuest(session) {
+            let seat = -1;
+            const drop = () => { if (seat >= 0 && links.delete(session)) { G.host?.leave(seat); notify("Un joueur est parti."); } };
+            session.lastSeen = performance.now();
+            session.onOpen = () => {
+                seat = G.host.join(session.send);
+                if (seat < 0) { session.send({ type: "error", text: "Partie complète ou déjà lancée." }); setTimeout(() => session.close(), 300); return; }
+                links.add(session);
+                notify("Joueur connecté.");
+            };
+            session.onMessage = (msg) => {
+                session.lastSeen = performance.now();
+                if (seat < 0) return;
+                if (msg?.type !== "bye") return G.host?.receive(seat, msg);
+                session.close(); links.delete(session); // l'invité annonce son départ : plus fiable que la fermeture WebRTC
+                G.host?.leave(seat); notify("Un joueur est parti.");
+            };
+            session.onClose = drop;
+            session.drop = drop;
         },
     });
-    links.add(session);
-    pending = session;
-    showOverlay("invite");
-    $("offer-text").value = $("paste-answer").value = "";
-    $("qr-offer").textContent = "";
-    $("pair-status").textContent = "Création de l'invitation...";
-    try {
-        const offer = await session.createOffer();
-        if (mine !== pairToken || pending !== session) return;
-        BN.QR.render($("qr-offer"), offer);
-        $("offer-text").value = offer;
-        $("pair-status").textContent = "Envoie ce code à l'invité, puis colle sa réponse.";
-    } catch (err) {
-        if (mine === pairToken) { cancelInvite(); notify("Échec : " + err.message); }
-    }
-}
-
-async function acceptAnswer(text) {
-    BN.QR.stop();
-    if (!pending) return;
-    try {
-        $("pair-status").textContent = "Connexion...";
-        await pending.acceptAnswer(text);
-    } catch (err) {
-        $("pair-status").textContent = "Réponse invalide : " + err.message;
-    }
+    watchTimer = setInterval(() => {
+        const now = performance.now();
+        for (const l of [...links]) if (now - l.lastSeen > ALIVE_TIMEOUT) { l.drop(); l.close(); }
+    }, 1000);
 }
 
 // ----- invité -----
 function joinMenu() {
     returnToMenu();
-    $("answer-zone").hidden = true;
-    $("join-status").textContent = "Scanne ou colle l'invitation de l'hôte.";
-    showOverlay("join");
+    $("join-status").textContent = "Saisis le code affiché chez l'hôte.";
+    $("room-code").value = "";
+    showJoin(true);
 }
 
-async function acceptOffer(text) {
-    BN.QR.stop();
-    G.uplink?.close(); // nouvel essai après une erreur
+function submitCode() {
+    const code = $("room-code").value.trim();
+    if (code.length < 4) { $("join-status").textContent = "Code trop court."; return; }
+    G.uplink?.close();
     const mine = ++pairToken;
-    const session = BN.Network.createSession({
-        onOpen: () => { showOverlay(null); state = "Setup"; notify("Connecté. Choisis ton navire."); },
-        onMessage: clientReceive,
-        onClose: () => returnToMenu("Connexion avec l'hôte perdue."),
+    $("join-status").textContent = "Connexion...";
+    const session = BN.Network.join(code, {
+        onError: (text) => { if (mine === pairToken) $("join-status").textContent = text; },
     });
+    session.onOpen = () => { if (mine !== pairToken) return; clearInterval(pingTimer); pingTimer = setInterval(() => session.send({ type: "ping" }), ALIVE_EVERY); showJoin(false); state = "Setup"; notify("Connecté. Choisis ton navire."); };
+    session.onMessage = (msg) => { // refus de l'hôte (salle pleine / partie lancée) avant d'avoir un siège
+        if (msg?.type === "error" && G.seat < 0) return returnToMenu(msg.text);
+        clientReceive(msg);
+    };
+    session.onClose = () => { if (mine === pairToken) returnToMenu("Connexion avec l'hôte perdue."); };
     G.uplink = session;
-    try {
-        const answer = await session.acceptOffer(text);
-        if (mine !== pairToken) return;
-        BN.QR.render($("qr-answer"), answer);
-        $("answer-text").value = answer;
-        $("answer-zone").hidden = false;
-        $("join-status").textContent = "Renvoie cette réponse à l'hôte.";
-    } catch (err) {
-        if (mine === pairToken) $("join-status").textContent = "Invitation invalide : " + err.message;
-    }
 }
 
-function scanInto(videoId, textId, handler) {
-    BN.QR.scan($(videoId), (data) => { $(textId).value = data; handler(data); })
-        .catch((err) => { $("pair-status").textContent = $("join-status").textContent = `Caméra indisponible (${err.message}). Utilise le copier-coller.`; });
-}
-
-async function copyText(textId) {
-    try {
-        await navigator.clipboard.writeText($(textId).value);
-    } catch {
-        $(textId).select();
-    }
-}
-
-$("btn-cancel").onclick = cancelInvite;
+$("btn-join").onclick = submitCode;
+$("room-code").addEventListener("keydown", (e) => { if (e.key === "Enter") submitCode(); });
 $("btn-join-cancel").onclick = () => returnToMenu();
-$("copy-offer").onclick = () => copyText("offer-text");
-$("copy-answer").onclick = () => copyText("answer-text");
-$("scan-answer").onclick = () => scanInto("video-answer", "paste-answer", acceptAnswer);
-$("scan-offer").onclick = () => scanInto("video-offer", "paste-offer", acceptOffer);
-$("submit-answer").onclick = () => acceptAnswer($("paste-answer").value);
-$("submit-offer").onclick = () => acceptOffer($("paste-offer").value);
 
 // Onglet fermé ou rechargé : prévenir l'hôte tout de suite.
 window.addEventListener("pagehide", () => {
-    G.uplink?.send({ type: "bye" });
-    returnToMenu();
+    if (G.uplink) G.uplink.send({ type: "bye" }); // sans fermer ici : fermer tout de suite peut perdre le message
+    else returnToMenu();
 });
