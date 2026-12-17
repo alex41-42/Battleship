@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="fr">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+        <link rel="icon" type="image/png" href="favicon.png">
+        <title>Naval Combat</title>
+        <style>
+            body {
+                margin: 0;
+                background: #000;
+                overflow: hidden;
+                touch-action: none;
+                user-select: none;
+            }
+            /* Fenêtre d'appairage (DOM) posée par-dessus le canevas */
+            #overlay {
+                position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+                background: rgba(0, 0, 0, .65); color: #e8e9ed; font: 14px system-ui, sans-serif;
+            }
+            .pane {
+                width: min(460px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto;
+                display: flex; flex-direction: column; gap: 10px; padding: 16px;
+                background: #161923; border: 1px solid #2a2f40; border-radius: 12px; user-select: text;
+            }
+            .pane[hidden] { display: none; }
+            .pane h2 { margin: 6px 0 0; font-size: 14px; color: #9aa0b4; }
+            .pane button {
+                font: 600 14px system-ui, sans-serif; padding: 10px 14px; border-radius: 8px; cursor: pointer;
+                background: #1d2130; color: #e8e9ed; border: 1px solid #2a2f40;
+            }
+            .pane button.primary { background: #5b8cff; border-color: #5b8cff; }
+            .pane textarea {
+                width: 100%; background: #1d2130; color: #e8e9ed; border: 1px solid #2a2f40;
+                border-radius: 8px; font: 11px monospace;
+            }
+            .pane video { width: 100%; border-radius: 8px; }
+            .qr { align-self: center; background: #fff; color: #000; padding: 14px; border-radius: 10px; }
+            .qr img, .qr canvas { max-width: 100%; height: auto; }
+            .status { color: #9aa0b4; margin: 0; min-height: 1.3em; }
+        </style>
+    </head>
+    <body>
+        <canvas id="canvas"></canvas>
+
+        <div id="overlay">
+            <section id="pane-invite" class="pane" hidden>
+                <h2>1. L'invité lit cette invitation</h2>
+                <div id="qr-offer" class="qr"></div>
+                <textarea id="offer-text" rows="3" readonly></textarea>
+                <button id="copy-offer">Copier le texte</button>
+                <h2>2. Scanne ou colle sa réponse</h2>
+                <button id="scan-answer">Activer la caméra</button>
+                <video id="video-answer" autoplay playsinline muted hidden></video>
+                <textarea id="paste-answer" rows="3" placeholder="Texte de la réponse"></textarea>
+                <button id="submit-answer" class="primary">Connecter ce joueur</button>
+                <p id="pair-status" class="status"></p>
+                <button id="btn-cancel">Annuler</button>
+            </section>
+
+            <section id="pane-join" class="pane" hidden>
+                <h2>1. Scanne ou colle l'invitation</h2>
+                <button id="scan-offer">Activer la caméra</button>
+                <video id="video-offer" autoplay playsinline muted hidden></video>
+                <textarea id="paste-offer" rows="3" placeholder="Texte de l'invitation"></textarea>
+                <button id="submit-offer" class="primary">Générer ma réponse</button>
+                <div id="answer-zone" class="pane" style="padding:0;border:0" hidden>
+                    <h2>2. Montre cette réponse à l'hôte</h2>
+                    <div id="qr-answer" class="qr"></div>
+                    <textarea id="answer-text" rows="3" readonly></textarea>
+                    <button id="copy-answer">Copier le texte</button>
+                </div>
+                <p id="join-status" class="status"></p>
+                <button id="btn-join-cancel">Annuler</button>
+            </section>
+        </div>
+
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.js"></script>
+        <!-- Moteur (sans DOM) : l'ordre compte, chaque fichier étend l'espace de noms BN. -->
+        <!-- Moteur (sans DOM, testable sous Node) : l'ordre compte, chaque fichier étend BN. -->
+        <script src="util.js"></script>
+        <script src="config.js"></script>
+        <script src="ship.js"></script>
+        <script src="world.js"></script>
+        <script src="bot.js"></script>
+        <script src="host.js"></script>
+        <script src="network.js"></script>
+        <script src="qr.js"></script>
+        <!-- Interface (variables globales, comme ta base) -->
+        <script src="globals.js"></script>
+        <script src="draw.js"></script>
+        <script src="ui.js"></script>
+        <script src="camera.js"></script>
+        <script src="sea.js"></script>
+        <script src="sprites.js"></script>
+        <script src="fx.js"></script>
+        <script src="netview.js"></script>
+        <script src="hud.js"></script>
+        <script src="menu.js"></script>
+        <script src="client.js"></script>
+        <script src="setup.js"></script>
+        <script src="battle.js"></script>
+        <script src="pairing.js"></script>
+        <script src="main.js"></script>
+    </body>
+</html>
