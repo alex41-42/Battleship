@@ -4,11 +4,11 @@
  * La caméra vise le navire décalé vers la souris (30 % du chemin) : on voit plus loin
  * dans la direction où l'on tire. Molette = zoom. Tremblement lors des impacts proches.
  */
-const cam = { x: WORLD / 2, y: WORLD / 2, zoom: 0.9, shake: 0, sx: 0, sy: 0, minZoom: 0.22, maxZoom: 1.6 };
+const cam = { x: WORLD / 2, y: WORLD / 2, zoom: 1.0, shake: 0, sx: 0, sy: 0, minZoom: 0.4, maxZoom: 2.2 }; // minZoom : plus bas = vue plus large mais navires plus petits
 const LOOK_AHEAD = 0.3;
 
 function camReset() {
-    Object.assign(cam, { x: WORLD / 2, y: WORLD / 2, zoom: 0.9, shake: 0, sx: 0, sy: 0 });
+    Object.assign(cam, { x: WORLD / 2, y: WORLD / 2, zoom: 1.0, shake: 0, sx: 0, sy: 0 });
 }
 
 /** Suit (tx, ty) ; (px, py) = position de la souris à l'écran pour le décalage. */
@@ -49,3 +49,6 @@ function onScreen(x, y, r = 0) {
     const p = worldToScreen(x, y), rr = r * cam.zoom;
     return p.x + rr > 0 && p.x - rr < SCREEN_WIDTH && p.y + rr > 0 && p.y - rr < SCREEN_HEIGHT;
 }
+
+/** Point du monde sous la souris. */
+const worldMouse = () => screenToWorld(mouseX, mouseY);

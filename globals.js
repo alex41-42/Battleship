@@ -8,8 +8,8 @@
 const Cfg = BN.Config;
 const U = BN.Util;
 const WORLD = Cfg.WORLD;
-const PLAYER_COLORS = [[90, 160, 255], [240, 100, 100], [90, 215, 140], [240, 205, 90]]; // un par coin
-const CORNER_NAMES = ["en haut à gauche", "en haut à droite", "en bas à droite", "en bas à gauche"];
+const PLAYER_COLORS = [[90, 160, 255], [240, 100, 100], [90, 215, 140], [240, 205, 90], [200, 130, 255], [255, 150, 200]]; // un par siège
+const CORNER_NAMES = ["en haut à gauche", "en haut au milieu", "en haut à droite", "en bas à droite", "en bas au milieu", "en bas à gauche"];
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 const min = Math.min;
@@ -37,18 +37,20 @@ const pressed = new Set();
 let spacePressedAt = -1e9; // pour « verrouiller » un tir très bref jusqu'au prochain envoi
 
 document.addEventListener("keydown", (e) => {
+    Sound.unlock(); // le navigateur n'autorise le son qu'après un geste de l'utilisateur
     if (overlayOpen || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
-    keys[e.key] = keys[e.key.toLowerCase()] = true;
+    keys[e.key] = keys[e.key.toLowerCase()] = keys[e.code] = true;
     if (!e.repeat) {
         pressed.add(e.key);
         pressed.add(e.key.toLowerCase());
+        pressed.add(e.code); // « Digit1 », « KeyX »... indépendant de la disposition du clavier
         if (e.key === " ") spacePressedAt = performance.now();
     }
     if (e.key.startsWith("Arrow") || e.key === " ") e.preventDefault();
 });
 
 document.addEventListener("keyup", (e) => {
-    keys[e.key] = keys[e.key.toLowerCase()] = false;
+    keys[e.key] = keys[e.key.toLowerCase()] = keys[e.code] = false;
 });
 
 window.addEventListener("blur", () => {
@@ -66,6 +68,7 @@ let wheelSteps = 0;      // molette cumulée pendant cette image (zoom de la cam
 
 document.addEventListener("mousemove", (m) => { mouseX = m.clientX; mouseY = m.clientY; });
 canvas.addEventListener("mousedown", (e) => {
+    Sound.unlock();
     if (e.button !== 0) return;
     click = { x: e.clientX, y: e.clientY };
     mouseDown = true;
@@ -77,6 +80,7 @@ canvas.addEventListener("wheel", (e) => { e.preventDefault(); wheelSteps += Math
 
 // Écran tactile : un appui = un clic (le pilotage au doigt n'est pas géré)
 canvas.addEventListener("touchstart", (e) => {
+    Sound.unlock();
     e.preventDefault();
     const t = e.touches[0];
     mouseX = t.clientX; mouseY = t.clientY;

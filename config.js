@@ -15,7 +15,7 @@
   const CLASSES = {
     destroyer: {
       label: "Destroyer", desc: "Rapide et agile, fragile. Chasse en meute.",
-      hp: 1100, maxSpeed: 46, accel: 8, decel: 7, turn: 0.8, turnAccel: 0.56, latDrag: 1.8,
+      hp: 820, maxSpeed: 46, accel: 8, decel: 7, turn: 0.8, turnAccel: 0.56, latDrag: 1.8,
       length: 76, width: 13, turrets: [0.3, -0.3], turretSpeed: 1.7,
       dmg: 76, reload: 2.1, range: 1200, spread: 0.02, radar: 2000, stealthRadar: 1, stealthVisual: 1,
     },
@@ -27,13 +27,13 @@
     },
     cuirasse: {
       label: "Cuirassé", desc: "Lent et très résistant, gros canons à longue portée.",
-      hp: 1000, maxSpeed: 26, accel: 3, decel: 3.2, turn: 0.34, turnAccel: 0.24, latDrag: 1.3,
+      hp: 1300, maxSpeed: 26, accel: 3, decel: 3.2, turn: 0.34, turnAccel: 0.24, latDrag: 1.3,
       length: 132, width: 19, turrets: [0.3, 0, -0.3], turretSpeed: 0.8,
-      dmg: 100, reload: 4.8, range: 1500, spread: 0.016, radar: 2000, stealthRadar: 1, stealthVisual: 1,
+      dmg: 125, reload: 4.4, range: 1500, spread: 0.016, radar: 2000, stealthRadar: 1, stealthVisual: 1,
     },
     eclaireur: {
       label: "Éclaireur", desc: "Très rapide, radar à très longue portée, armement léger.",
-      hp: 1500, maxSpeed: 54, accel: 9, decel: 8, turn: 0.95, turnAccel: 0.66, latDrag: 2.0,
+      hp: 850, maxSpeed: 54, accel: 9, decel: 8, turn: 0.95, turnAccel: 0.66, latDrag: 2.0,
       length: 66, width: 11, turrets: [0.25], turretSpeed: 2.0,
       dmg: 80, reload: 1.5, range: 1100, spread: 0.022, radar: 3300, stealthRadar: 1, stealthVisual: 1,
     },
@@ -43,19 +43,77 @@
       length: 84, width: 13, turrets: [0.28, -0.28], turretSpeed: 1.3,
       dmg: 90, reload: 3.4, range: 1400, spread: 0.018, radar: 1800, stealthRadar: 0.5, stealthVisual: 0.6,
     },
+    sousmarin: {
+      label: "Sous-marin", desc: "Plonge (X) : invisible au radar, intouchable par les obus et missiles. Torpilles en salve, mais il faut s'approcher.",
+      hp: 1350, maxSpeed: 30, accel: 4.5, decel: 5, turn: 0.6, turnAccel: 0.42, latDrag: 1.8,
+      length: 90, width: 10, turrets: [0.15], turretSpeed: 1.4,
+      dmg: 40, reload: 2.5, range: 800, spread: 0.03, radar: 1500, stealthRadar: 1, stealthVisual: 0.8,
+    },
+    porteavions: {
+      label: "Porte-avions", carrier: true, turretScale: 0.55,
+      desc: "Très lent et gros, canons faibles. Mais il voit TOUTE la carte (sauf les sous-marins plongés) et lance des frappes aériennes n'importe où (touche 2, 5 s d'avertissement).",
+      hp: 1800, maxSpeed: 18, accel: 2.4, decel: 2.8, turn: 0.24, turnAccel: 0.17, latDrag: 1.2,
+      length: 190, width: 32, turrets: [0.38, -0.32], turretSpeed: 1.2,
+      dmg: 30, reload: 1.3, range: 800, spread: 0.035, radar: 2500, stealthRadar: 1.0, stealthVisual: 1.0,
+    },
   };
 
-  const WORLD = 5000;
+  /**
+   * Munitions (limitées, sans réapprovisionnement) et sonar de chaque classe.
+   *  missiles : nombre de missiles ;  torpedoes : nombre de SALVES (une salve = 3 torpilles en éventail)
+   *  sonar : portée de détection des navires plongés (le radar ne les voit pas)
+   *  canDive : peut plonger
+   */
+  const ARMS = {
+    destroyer: { missiles: 4, torpedoes: 3, sonar: 1300 },
+    croiseur: { missiles: 6, torpedoes: 2, sonar: 900 },
+    cuirasse: { missiles: 3, torpedoes: 1, sonar: 650 },
+    eclaireur: { missiles: 3, torpedoes: 1, sonar: 1100 },
+    furtif: { missiles: 4, torpedoes: 2, sonar: 900 },
+    sousmarin: { missiles: 2, torpedoes: 5, guided: 3, sonar: 900, canDive: true },
+    porteavions: { missiles: 0, torpedoes: 0, strikes: 8, guided: 6, sonar: 500 }, // pas de missiles ni de torpilles : la frappe aérienne prend la touche 2
+  };
+  for (const id in ARMS) Object.assign(CLASSES[id], { canDive: false, guided: 0 }, ARMS[id]);
+
+  const WORLD = 6000; // 6 joueurs : carte agrandie (5000 à 4 joueurs)
   const M = 520; // distance des points de départ aux bords
-  /** Un point de départ par coin, cap vers le centre. Siège 0 haut-gauche, puis sens horaire. */
-  const SPAWNS = [[M, M], [WORLD - M, M], [WORLD - M, WORLD - M], [M, WORLD - M]].map(([x, y]) => ({
+  /** 6 départs : 4 coins + milieu des bords haut et bas, cap vers le centre. Siège 0 haut-gauche, puis sens horaire. */
+  const SPAWNS = [[M, M], [WORLD / 2, M], [WORLD - M, M], [WORLD - M, WORLD - M], [WORLD / 2, WORLD - M], [M, WORLD - M]].map(([x, y]) => ({
     x, y, h: Math.atan2(WORLD / 2 - y, WORLD / 2 - x),
   }));
 
   BN.Config = Object.freeze({
-    WORLD, PLAYERS: 4, SPAWNS,
+    WORLD, PLAYERS: 6, TEAM_SIZE: 3, SPAWNS,
     TICK: 30,              // pas de simulation (Hz)
     SNAP_HZ: 20,           // fréquence d'envoi des instantanés (Hz)
+    // Missile : guidé s'il a un écho identifié ; explose au contact d'un navire en surface ou en fin de course.
+    // Torpille : lente, droite, touche tout navire (même plongé) ; salve de 3 en éventail.
+    // La zone de dégâts (radius) est une explosion de zone : pleins dégâts dans le noyau
+    // (FULL_FRAC du rayon), puis décroissance linéaire jusqu'à MIN_FRAC des dégâts au bord.
+    // Frappe aérienne du porte-avions : zone visée n'importe où sur la carte ; les avions arrivent après `delay` s (les cibles peuvent fuir).
+    // Ne touche que les navires en surface ; mêmes zones de dégâts que les missiles.
+    STRIKE: { delay: 5, radius: 150, dmg: 190, reload: 8 },
+    MISSILE: { speed: 340, turnRate: 1.6, range: 2400, dmg: 150, radius: 140, arm: 1.0, reload: 3.5 },
+    // Missile téléguidé (porte-avions et sous-marin) : ultra rapide, il suit en direct le curseur de son pilote (la caméra le suit).
+    // Un sous-marin ne peut le lancer qu'à faible profondeur ; comme les missiles, il épargne les navires plongés.
+    GUIDED: { speed: 900, turnRate: 2.6, range: 3600, dmg: 140, radius: 110, reload: 5 },
+    // Torpille téléguidée du sous-marin : sous l'eau, donc tirable en plongée, touche tout navire (même plongé), s'écrase sur les îles.
+    GUIDED_TORP: { speed: 700, turnRate: 2.2, range: 3000, dmg: 150, radius: 120, reload: 9 },
+    TORPEDO: { speed: 80, range: 1800, dmg: 240, radius: 170, arm: 2.0, reload: 6, fan: 0.1, count: 3 },
+    FULL_FRAC: 0.35, MIN_FRAC: 0.4,
+    REGEN_DELAY: 6,        // secondes sans dégâts avant que la coque se répare
+    REGEN: 0.008,          // réparation en mer : part des PV max par seconde
+    REGEN_COVER: 0.03,     // à l'abri derrière une île (aucun ennemi n'a de ligne de vue) : bien plus vite
+    COVER_NEAR: 350,       // « à l'abri » exige d'être à moins de cette distance d'une île
+    COVER_ENEMY_RANGE: 2400, // un ennemi plus loin que ça ne compte pas (portée max des missiles)
+    // Précision des bots : skill tiré dans [min, max] (1 = parfait) ; erreur de visée = (1-skill)×aimErr×distance ;
+    // leadErr = erreur relative sur la vitesse de la cible quand le bot anticipe son déplacement.
+    BOT: { skillMin: 0.45, skillMax: 0.7, aimErr: 0.04, leadErr: 0.25 },
+    DIVE_TIME: 5,          // secondes pour plonger ou remonter
+    SUB_SLOW: 0.5,         // vitesse maximale perdue en immersion (×(1 - SUB_SLOW))
+    HIDDEN_DEPTH: 0.5,     // au-delà : plongé (invisible au radar, hors de portée des obus et missiles)
+    SHALLOW: 0.35,         // en deçà : en surface pour les armes de surface
+    SUB_VISUAL: 220,       // un sous-marin plongé n'est vu à l'œil qu'à cette distance
     SHELL_SPEED: 600,      // vitesse des obus (u/s)
     VISUAL_RANGE: 900,     // portée de vue directe
     REVEAL_RANGE: 1800,    // un navire qui tire se trahit jusqu'à cette distance...
@@ -63,7 +121,9 @@
     RADAR_PERIOD: 3.5,     // durée d'un tour de balayage
     CONTACT_LIFE: 9,       // un écho s'efface après ces secondes sans nouveau ping
     MATCH_TIME: 720,       // fin de partie : le plus de coque restante gagne
-    ISLANDS: 10,
+    ISLANDS: 14,
+    // Deathmatch : on réapparaît après DM_RESPAWN s (avec un autre navire au choix), protégé SPAWN_SHIELD s. Fin : DM_KILLS victimes ou DM_TIME s.
+    DM_KILLS: 8, DM_TIME: 600, DM_RESPAWN: 8, SPAWN_SHIELD: 3,
     THR_RATE: 0.6,         // vitesse de variation de la manette des gaz (par s)
     RUD_RATE: 2.5,         // vitesse de variation de la barre (par s)
     TURRET_TOLERANCE: 0.035, // écart d'alignement toléré pour tirer (rad)

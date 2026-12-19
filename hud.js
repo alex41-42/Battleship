@@ -8,9 +8,10 @@
  *   verrouillage 1 : point jaune « ? »   2 : classe + vecteur vitesse   3 : fiable (rouge)
  */
 const HUD = (() => {
-    const blocks = []; // rectangles d'interface : un clic dessus ne tire pas
+    const blocks = []; // rectangles d'interface de l'image en cours
+    let prev = [];     // ... et de l'image précédente : les commandes sont lues AVANT le dessin du HUD
     const block = (x, y, w, h) => blocks.push({ x, y, w, h });
-    const overUI = (x, y) => blocks.some((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    const overUI = (x, y) => prev.some((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
     const col = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
     function bar(x, y, w, h, frac, color, back = "rgba(0,0,0,0.5)") {
@@ -20,9 +21,10 @@ const HUD = (() => {
     }
 
     // ------------------------------------------------------------------ radar
-    function radar(me) {
+    function radar(me, ships = []) {
         const R = Math.round(Math.min(120, SCREEN_HEIGHT * 0.17)), cx = 16 + R, cy = SCREEN_HEIGHT - 30 - R;
-        const range = me.cfg.radar, k = R / range;
+        const diving = me.depth > Cfg.HIDDEN_DEPTH;
+        const range = diving ? me.cfg.sonar : me.cfg.radar, k = R / range; // plongé : radar coupé, il ne reste que le sonar
         block(cx - R, cy - R, R * 2, R * 2);
         ctx.save();
         ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.3); ctx.clip();
@@ -39,7 +41,7 @@ const HUD = (() => {
         ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R); ctx.stroke();
         // portée des canons
         const gun = me.cfg.range * k;
-        if (gun < R) { ctx.strokeStyle = "rgba(255,200,90,0.35)"; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(cx, cy, gun, 0, 6.3); ctx.stroke(); ctx.setLineDash([]); }
+        if (gun < R && !diving) { ctx.strokeStyle = "rgba(255,200,90,0.35)"; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(cx, cy, gun, 0, 6.3); ctx.stroke(); ctx.setLineDash([]); }
         // balayage : secteur dégradé qui traîne derrière la ligne
         const a = V.radar.a;
         for (let i = 0; i < 36; i++) {
@@ -64,6 +66,15 @@ const HUD = (() => {
             if (c.lock === 1) { ctx.fillStyle = col(color, fade); ctx.font = "bold 10px courier"; ctx.fillText("?", ex + 5, ey - 4); }
             else if (c.cls) { ctx.fillStyle = col(color, fade); ctx.font = "bold 10px courier"; ctx.fillText(Cfg.CLASSES[c.cls].label.slice(0, 4), ex + 6, ey - 4); }
         }
+        // navires vus à l'œil ou alliés : points pleins (alliés en cyan, ennemis en rouge)
+        for (const s of ships) {
+            if (s.self || !s.alive) continue;
+            const ex = cx + (s.s.x - me.x) * k, ey = cy + (s.s.y - me.y) * k, ally = isAlly(s.id);
+            ctx.fillStyle = ally ? "#5fe6ff" : "#ff5a4a"; ctx.globalAlpha = s.alpha;
+            ctx.beginPath(); ctx.arc(ex, ey, ally ? 4 : 3.5, 0, 6.3); ctx.fill();
+            if (ally) { ctx.strokeStyle = "#5fe6ff"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(ex, ey, 7, 0, 6.3); ctx.stroke(); }
+            ctx.globalAlpha = 1;
+        }
         // mon navire et son cap
         ctx.fillStyle = "#fff"; ctx.beginPath();
         ctx.moveTo(cx + Math.cos(me.h) * 7, cy + Math.sin(me.h) * 7);
@@ -75,7 +86,7 @@ const HUD = (() => {
         ctx.restore();
         ctx.strokeStyle = "rgba(120,255,160,0.9)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.3); ctx.stroke();
         ctx.fillStyle = "rgba(150,255,180,0.9)"; ctx.font = "bold 11px courier"; ctx.textAlign = "center";
-        ctx.fillText("N", cx, cy - R + 13); ctx.fillText(`RADAR ${Math.round(range)} u`, cx, cy + R + 14); ctx.textAlign = "left";
+        ctx.fillText("N", cx, cy - R + 13); ctx.fillText(`${diving ? "SONAR" : "RADAR"} ${Math.round(range)} u`, cx, cy + R + 14); ctx.textAlign = "left";
     }
 
     // ------------------------------------------------------- jauges du navire
@@ -84,6 +95,10 @@ const HUD = (() => {
         if (w < 160) return;
         const hpF = me.hp / me.cfg.hp;
         bar(x, y, w, 16, hpF, hpF > 0.5 ? "#4cc46a" : hpF > 0.25 ? "#e0b13a" : "#d9483b");
+        if (me.regen) { // réparation en cours : liseré vert pulsé + texte
+            ctx.strokeStyle = `rgba(120,255,160,${0.5 + 0.4 * Math.sin(performance.now() / 200)})`; ctx.lineWidth = 2; ctx.strokeRect(x - 2, y - 2, w + 4, 20);
+            drawText(ctx, me.regen === 2 ? "À L'ABRI · réparation rapide" : "réparation", x + w + 8, y + 13, 12, [120, 255, 160]);
+        }
         drawText(ctx, `${Math.max(0, Math.round(me.hp))} / ${me.cfg.hp}`, x + w / 2, y + 13, 12, [255, 255, 255], 1, true);
         // canons : une barre par tourelle (pleine = prête)
         const n = me.cfg.turrets.length, bw = (w - (n - 1) * 4) / n;
@@ -103,8 +118,72 @@ const HUD = (() => {
         drawText(ctx, "gaz", gx - 30, y + 42, 10, ThemeColors.text); drawText(ctx, "barre", gx - 40, y + 53, 10, ThemeColors.text);
     }
 
+    // ----------------------------------------- armes, munitions, profondeur
+    /** Barre d'armes : 1 canons (illimités), 2 missiles, 3 torpilles. Cliquable ; la jauge basse = rechargement. */
+    /** Armes de la classe dans l'ordre des touches 1, 2, 3, 4 : 0 canons, 1 missiles (frappe pour le porte-avions), 2 torpilles, 3 téléguidé. */
+    const slotIds = (cfg) => (cfg.carrier ? [0, 1, 3] : cfg.guided > 0 ? [0, 1, 2, 3] : [0, 1, 2]);
+    function weapons(me) {
+        const w = Math.min(120, (SCREEN_WIDTH - 340) / 3), y = SCREEN_HEIGHT - 112;
+        if (w < 70) return;
+        const defs = {
+            0: { label: "Canons", n: "∞", ready: me.cfg.carrier || me.depth <= Cfg.SHALLOW, rel: Math.min(...me.rel) / me.cfg.reload },
+            1: me.cfg.carrier ? { label: "Frappe", n: me.ammo[0], ready: me.ammo[0] > 0, rel: me.wrel[0] / Cfg.STRIKE.reload }
+                : { label: "Missiles", n: me.ammo[0], ready: me.depth <= Cfg.SHALLOW && me.ammo[0] > 0, rel: me.wrel[0] / Cfg.MISSILE.reload },
+            2: { label: "Torpilles", n: me.ammo[1], ready: me.ammo[1] > 0, rel: me.wrel[1] / Cfg.TORPEDO.reload },
+            3: me.cfg.canDive ? { label: "Torp.guidée", n: me.ammo[2], ready: me.ammo[2] > 0, rel: me.wrel[2] / Cfg.GUIDED_TORP.reload } : { label: "Guidé", n: me.ammo[2], ready: me.ammo[2] > 0, rel: me.wrel[2] / Cfg.GUIDED.reload },
+        };
+        const ids = slotIds(me.cfg), n = ids.length, w2 = Math.min(120, (SCREEN_WIDTH - 340) / n), xs = SCREEN_WIDTH / 2 - (w2 * n + 4 * (n - 1)) / 2;
+        ids.forEach((id, i) => {
+            const s = defs[id], x = xs + i * (w2 + 4);
+            if (button(`${i + 1} ${s.label} ${s.n}`, x, y, w2, 26, { active: BATTLE.wpn === id, enabled: s.ready, size: 12 })) BATTLE.wpn = id;
+            bar(x, y + 26, w2, 4, s.ready ? 1 - s.rel : 0, s.rel > 0 ? "#a77f2b" : "#ffd75a");
+        });
+        block(xs, y, w2 * n + 4 * (n - 1), 30);
+        if (me.cfg.canDive) { // jauge de profondeur : X plonge / remonte
+            const dx = xs + w2 * n + 4 * (n - 1) + 12;
+            bar(dx, y, 12, 30, me.depth, "#3b7fd9");
+            drawText(ctx, me.depth > 0.95 ? "plongé" : me.depth < 0.05 ? "surface" : "...", dx + 18, y + 12, 11, ThemeColors.text);
+            drawText(ctx, "X", dx + 18, y + 26, 11, [255, 215, 90]);
+        }
+    }
+
+    // ------------------------------------------------------------ carte du porte-avions
+    /** Rectangle de la carte : en bas à droite. */
+    const mapRect = () => { const s = Math.round(Math.min(220, SCREEN_HEIGHT * 0.32, SCREEN_WIDTH * 0.2)); return { x: SCREEN_WIDTH - s - 14, y: SCREEN_HEIGHT - s - 14, s }; };
+    /** Point du monde sous la souris si elle est sur la carte du porte-avions, sinon null. */
+    function mapPoint(px, py, me) {
+        if (!me.cfg.carrier || !me.alive) return null;
+        const r = mapRect();
+        if (px < r.x || px > r.x + r.s || py < r.y || py > r.y + r.s) return null;
+        return { x: Math.round((px - r.x) / r.s * WORLD), y: Math.round((py - r.y) / r.s * WORLD) };
+    }
+    /** Toute la carte : îles, tous les navires vus, frappes annoncées, champ de la caméra. Cliquer = frappe à cet endroit. */
+    function worldMap(me, ships) {
+        const r = mapRect(), k = r.s / WORLD, X = (x) => r.x + x * k, Y = (y) => r.y + y * k;
+        fillRect(ctx, r.x, r.y, r.s, r.s, [6, 22, 34], 0.82);
+        ctx.strokeStyle = "rgba(120,200,255,0.6)"; ctx.lineWidth = 1.5; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.s - 1, r.s - 1);
+        ctx.fillStyle = "rgba(110,150,110,0.85)";
+        for (const o of V.world.islands) { ctx.beginPath(); ctx.arc(X(o.x), Y(o.y), Math.max(2, o.r * k), 0, 6.3); ctx.fill(); }
+        for (const kk of FX.pendingStrikes()) { // frappes annoncées
+            ctx.strokeStyle = "rgba(255,110,70,0.95)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X(kk.x), Y(kk.y), Math.max(4, kk.r * k) * (0.6 + 0.4 * (1 - kk.age / kk.life)), 0, 6.3); ctx.stroke();
+        }
+        for (const s of ships) {
+            if (s.self || !s.alive) continue;
+            ctx.fillStyle = col(seatColor(s.id)); ctx.fillRect(X(s.s.x) - 2.5, Y(s.s.y) - 2.5, 5, 5);
+        }
+        const vx0 = cam.x - SCREEN_WIDTH / 2 / cam.zoom, vy0 = cam.y - SCREEN_HEIGHT / 2 / cam.zoom;
+        ctx.save(); ctx.beginPath(); ctx.rect(r.x, r.y, r.s, r.s); ctx.clip(); // le champ de la caméra peut dépasser la carte
+        ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 1; ctx.strokeRect(X(vx0), Y(vy0), SCREEN_WIDTH / cam.zoom * k, SCREEN_HEIGHT / cam.zoom * k);
+        ctx.restore();
+        ctx.fillStyle = "#fff"; ctx.save(); ctx.translate(X(me.x), Y(me.y)); ctx.rotate(me.h); ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -4); ctx.lineTo(-4, 4); ctx.fill(); ctx.restore();
+        drawText(ctx, "CARTE · clic = frappe", r.x + 6, r.y + 13, 11, [160, 220, 255]);
+        const m = mapPoint(mouseX, mouseY, me);
+        if (m) { ctx.strokeStyle = "rgba(255,140,90,0.95)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X(m.x), Y(m.y), Math.max(4, Cfg.STRIKE.radius * k), 0, 6.3); ctx.stroke(); }
+        block(r.x, r.y, r.s, r.s);
+    }
+
     // ------------------------------------------------------------ viseur
-    function crosshair(me) {
+    function crosshair(me, ships = []) {
         const w = screenToWorld(mouseX, mouseY);
         const d = Math.hypot(w.x - me.x, w.y - me.y), inRange = d <= me.cfg.range;
         const c = inRange ? "255,235,140" : "255,110,90";
@@ -112,21 +191,61 @@ const HUD = (() => {
         ctx.beginPath(); ctx.arc(mouseX, mouseY, 13, 0, 6.3); ctx.moveTo(mouseX - 20, mouseY); ctx.lineTo(mouseX - 6, mouseY);
         ctx.moveTo(mouseX + 6, mouseY); ctx.lineTo(mouseX + 20, mouseY); ctx.moveTo(mouseX, mouseY - 20); ctx.lineTo(mouseX, mouseY - 6);
         ctx.moveTo(mouseX, mouseY + 6); ctx.lineTo(mouseX, mouseY + 20); ctx.stroke();
-        const flight = Math.min(d, me.cfg.range) / Cfg.SHELL_SPEED;
-        drawText(ctx, `${Math.round(d)} u · ${flight.toFixed(1)} s${inRange ? "" : " (hors portée)"}`, mouseX + 20, mouseY + 28, 11, inRange ? [255, 235, 140] : [255, 110, 90]);
+        const wpn = BATTLE.wpn;
+        if (wpn === 3) { // missile téléguidé : il tourne vers ton curseur ; zone d'explosion autour du curseur
+            const GW = me.cfg.canDive ? Cfg.GUIDED_TORP : Cfg.GUIDED, rr = Math.max(GW.radius * cam.zoom, 6);
+            ctx.strokeStyle = "rgba(120,210,255,0.9)"; ctx.fillStyle = "rgba(120,210,255,0.12)"; ctx.setLineDash([5, 5]); ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(mouseX, mouseY, rr, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+            drawText(ctx, V.proj.list.some((p) => p.own && (p.k === "g" || p.k === "u")) ? "TÉLÉGUIDÉ · dirige-le avec le curseur" : `${me.cfg.canDive ? "torpille" : "missile"} téléguidé${me.cfg.canDive ? " (tirable en plongée)" : ""} · ${GW.speed} u/s`, Math.min(mouseX + 22, SCREEN_WIDTH - 300), mouseY + 36, 11, [160, 225, 255]);
+            return;
+        }
+        if (me.cfg.carrier && wpn === 1) { // frappe aérienne : zone au sol, aucune limite de portée
+            const rr = Cfg.STRIKE.radius * cam.zoom;
+            ctx.fillStyle = "rgba(255,90,60,0.14)"; ctx.strokeStyle = "rgba(255,110,70,0.9)"; ctx.setLineDash([6, 5]); ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(mouseX, mouseY, Math.max(rr, 6), 0, 6.3); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+            drawText(ctx, `frappe · zone ${Cfg.STRIKE.radius} u · impact ${Cfg.STRIKE.delay} s après`, Math.min(mouseX + 22, SCREEN_WIDTH - 300), mouseY + 36, 11, [255, 200, 140]);
+            return;
+        }
+        if (wpn === 0) {
+            const flight = Math.min(d, me.cfg.range) / Cfg.SHELL_SPEED;
+            drawText(ctx, `${Math.round(d)} u · ${flight.toFixed(1)} s${inRange ? "" : " (hors portée)"}`, mouseX + 20, mouseY + 28, 11, inRange ? [255, 235, 140] : [255, 110, 90]);
+            return;
+        }
+        // Missile / torpille : on dessine la ZONE DE DÉGÂTS (noyau plein, décroissance jusqu'au bord).
+        const W = wpn === 1 ? Cfg.MISSILE : Cfg.TORPEDO, rr = W.radius * cam.zoom, col2 = wpn === 1 ? "255,150,70" : "120,220,255";
+        const g = ctx.createRadialGradient(mouseX, mouseY, rr * Cfg.FULL_FRAC, mouseX, mouseY, rr);
+        g.addColorStop(0, `rgba(${col2},0.28)`); g.addColorStop(1, `rgba(${col2},0.04)`);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(mouseX, mouseY, rr, 0, 6.3); ctx.fill();
+        ctx.strokeStyle = `rgba(${col2},0.8)`; ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.arc(mouseX, mouseY, rr, 0, 6.3); ctx.stroke(); ctx.setLineDash([]);
+        let note = `zone ${W.radius} u`;
+        if (wpn === 1) {
+            const near = [...ships.filter((s) => !s.self).map((s) => ({ x: s.s.x, y: s.s.y })), ...V.radar.contacts.filter((c) => c.lock >= 2)]
+                .some((o) => Math.hypot(o.x - w.x, o.y - w.y) < 260);
+            note += near ? " · VERROUILLÉ" : " · sans verrou (tir au point)";
+            if (near) { ctx.strokeStyle = "#ff5a4a"; ctx.lineWidth = 2; ctx.strokeRect(mouseX - 22, mouseY - 22, 44, 44); }
+        } else note += ` · ${(Math.min(d, W.range) / W.speed).toFixed(0)} s`;
+        drawText(ctx, note, mouseX + 22, mouseY + 36, 11, [255, 235, 140]);
     }
 
     /** Dans le monde : portée des canons, balayage radar, flèches des échos hors écran. */
     function worldOverlay(me, t) {
         camApply(ctx);
         ctx.strokeStyle = "rgba(255,225,130,0.22)"; ctx.lineWidth = 1.5 / cam.zoom; ctx.setLineDash([10 / cam.zoom, 10 / cam.zoom]);
-        ctx.beginPath(); ctx.arc(me.x, me.y, me.cfg.range, 0, 6.3); ctx.stroke(); ctx.setLineDash([]);
+        if (me.depth <= Cfg.SHALLOW && BATTLE.wpn === 0) { ctx.beginPath(); ctx.arc(me.x, me.y, me.cfg.range, 0, 6.3); ctx.stroke(); }
+        ctx.setLineDash([]);
+        const rr = me.depth > Cfg.HIDDEN_DEPTH ? me.cfg.sonar : me.cfg.radar;
         ctx.strokeStyle = "rgba(110,255,160,0.12)"; ctx.lineWidth = 1 / cam.zoom;
-        ctx.beginPath(); ctx.arc(me.x, me.y, me.cfg.radar, 0, 6.3); ctx.stroke();
+        ctx.beginPath(); ctx.arc(me.x, me.y, rr, 0, 6.3); ctx.stroke();
+        if (BATTLE.wpn === 2) { // torpilles : éventail de la salve jusqu'à la portée
+            const T = Cfg.TORPEDO, a0 = Math.atan2(worldMouse().y - me.y, worldMouse().x - me.x);
+            ctx.strokeStyle = "rgba(120,220,255,0.35)"; ctx.lineWidth = 1.5 / cam.zoom; ctx.setLineDash([14 / cam.zoom, 10 / cam.zoom]);
+            for (let i = 0; i < T.count; i++) { const a = a0 + (i - (T.count - 1) / 2) * T.fan; ctx.beginPath(); ctx.moveTo(me.x, me.y); ctx.lineTo(me.x + Math.cos(a) * T.range, me.y + Math.sin(a) * T.range); ctx.stroke(); }
+            ctx.setLineDash([]);
+        }
         const a = V.radar.a;
         for (let i = 0; i < 14; i++) { // balayage visible sur la mer, très discret
             ctx.fillStyle = `rgba(110,255,160,${0.05 * (1 - i / 14)})`;
-            ctx.beginPath(); ctx.moveTo(me.x, me.y); ctx.arc(me.x, me.y, me.cfg.radar, a - (i + 1) * 0.045, a - i * 0.045 + 0.005); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(me.x, me.y); ctx.arc(me.x, me.y, rr, a - (i + 1) * 0.045, a - i * 0.045 + 0.005); ctx.closePath(); ctx.fill();
         }
         screenSpace(ctx);
     }
@@ -155,21 +274,37 @@ const HUD = (() => {
     }
 
     // --------------------------------------------- tableau, chrono, journal
+    /** Alliés hors écran : flèche cyan au bord avec leur nom. */
+    function allies(me, ships) {
+        for (const s of ships) {
+            if (!isAlly(s.id) || !s.alive) continue;
+            const p = worldToScreen(s.s.x, s.s.y);
+            if (p.x > 20 && p.x < SCREEN_WIDTH - 20 && p.y > 20 && p.y < SCREEN_HEIGHT - 20) continue;
+            const dx = p.x - SCREEN_WIDTH / 2, dy = p.y - SCREEN_HEIGHT / 2, k = Math.min((SCREEN_WIDTH / 2 - 26) / Math.abs(dx || 1e-6), (SCREEN_HEIGHT / 2 - 26) / Math.abs(dy || 1e-6));
+            const ex = SCREEN_WIDTH / 2 + dx * k, ey = SCREEN_HEIGHT / 2 + dy * k, a = Math.atan2(dy, dx);
+            ctx.fillStyle = "#5fe6ff";
+            ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * 12, ey + Math.sin(a) * 12); ctx.lineTo(ex + Math.cos(a + 2.5) * 10, ey + Math.sin(a + 2.5) * 10); ctx.lineTo(ex + Math.cos(a - 2.5) * 10, ey + Math.sin(a - 2.5) * 10); ctx.fill();
+            drawText(ctx, `${V.board[s.id]?.name ?? "allié"} ${Math.round(Math.hypot(s.s.x - me.x, s.s.y - me.y))}u`, ex - Math.cos(a) * 14, ey - Math.sin(a) * 14 + 4, 11, [95, 230, 255], 1, true);
+        }
+    }
+
     function board() {
         const x = 12, y = 12, w = 230, rowH = 22;
-        fillRect(ctx, x, y, w, 28 + V.board.length * rowH, [10, 14, 22], 0.6);
+        fillRect(ctx, x, y, w, 28 + V.board.length * rowH + (dmOn() ? 22 : 0), [10, 14, 22], 0.6);
+        if (V.init?.teams || dmOn()) { ctx.font = "14px courier"; drawText(ctx, modeLabel(), x + w - 8 - ctx.measureText(modeLabel()).width, y + 19, 14, [255, 215, 90]); }
         const left = Math.max(0, V.timeLeft), mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, "0");
         drawText(ctx, `Temps ${mm}:${ss}`, x + 8, y + 19, 14, ThemeColors.title);
         V.board.forEach((b, i) => {
             const yy = y + 28 + i * rowH;
-            fillRect(ctx, x + 8, yy + 4, 4, 14, PLAYER_COLORS[i]);
+            fillRect(ctx, x + 8, yy + 4, 4, 14, seatColor(i));
             const alive = b.alive;
             drawText(ctx, `${b.name.slice(0, 12)}${i === V.seat ? " ★" : ""}`, x + 18, yy + 15, 12, alive ? ThemeColors.title : [140, 140, 140], alive ? 1 : 0.6);
             if (alive) bar(x + 128, yy + 6, 60, 8, b.hp / Cfg.CLASSES[b.cls].hp, "#4cc46a");
             else drawText(ctx, "coulé", x + 128, yy + 15, 12, [220, 110, 100]);
             drawText(ctx, `${b.kills}✕`, x + 196, yy + 15, 12, ThemeColors.text);
         });
-        block(x, y, w, 28 + V.board.length * rowH);
+        if (dmOn()) drawText(ctx, `Objectif : ${Cfg.DM_KILLS} victimes`, x + 8, y + 28 + V.board.length * rowH + 14, 12, [255, 215, 90]);
+        block(x, y, w, 28 + V.board.length * rowH + (dmOn() ? 22 : 0));
     }
 
     function feed() {
@@ -177,10 +312,10 @@ const HUD = (() => {
         V.feed.forEach((f, i) => {
             const a = U.clamp(8 - (t - f.at), 0, 1);
             ctx.font = "13px courier";
-            drawText(ctx, f.text, SCREEN_WIDTH - 14 - ctx.measureText(f.text).width, 70 + i * 20, 13, PLAYER_COLORS[f.seat] || ThemeColors.title, a);
+            drawText(ctx, f.text, SCREEN_WIDTH - 14 - ctx.measureText(f.text).width, 70 + i * 20, 13, seatColor(f.seat) || ThemeColors.title, a);
         });
     }
 
-    function frame() { blocks.length = 0; }
-    return { frame, block, overUI, radar, gauges, crosshair, worldOverlay, contacts, board, feed };
+    function frame() { prev = blocks.splice(0); }
+    return { frame, block, overUI, allies, radar, gauges, weapons, crosshair, worldOverlay, contacts, board, feed, worldMap, mapPoint, slotIds };
 })();

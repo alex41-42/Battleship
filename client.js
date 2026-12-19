@@ -8,6 +8,8 @@ const G = {
     seat: -1, cls: "croiseur",
     sent: false,      // classe validée, en attente des autres
     lobby: [],        // sièges vus par le salon
+    dm: false,       // deathmatch choisi par l'hôte
+    teams: 0,         // taille d'équipe choisie par l'hôte (0 = chacun pour soi, 3 = 3v3, 2 = 2v2v2)
     host: null, uplink: null, isHost: false, online: false,
     code: null, netError: "", // code de salle (hôte en ligne)
     notice: "", noticeAt: 0,
@@ -17,7 +19,7 @@ function notify(text) { G.notice = text; G.noticeAt = performance.now(); }
 
 /** Remet la session à zéro (retour au menu). */
 function resetClient() {
-    Object.assign(G, { seat: -1, sent: false, lobby: [], host: null, uplink: null, isHost: false, online: false, code: null, netError: "" });
+    Object.assign(G, { seat: -1, sent: false, lobby: [], teams: 0, dm: false, host: null, uplink: null, isHost: false, online: false, code: null, netError: "" });
     V.seat = -1;
     viewReset();
     camReset();
@@ -32,7 +34,7 @@ function clientReceive(msg) {
     if (msg.type === "seat") {
         G.seat = V.seat = msg.seat;
     } else if (msg.type === "lobby") {
-        G.lobby = msg.seats;
+        G.lobby = msg.seats; G.teams = Number(msg.teams) || 0; G.dm = Boolean(msg.dm);
         if (V.init) { // l'hôte relance une partie : retour au salon
             viewReset(); camReset();
             G.sent = false;
@@ -41,6 +43,7 @@ function clientReceive(msg) {
         }
     } else if (msg.type === "init") {
         viewInit(msg);
+        BATTLE.wpn = 0; BATTLE.dive = false;
         camReset();
         cam.x = V.me.x; cam.y = V.me.y;
         state = "Game";

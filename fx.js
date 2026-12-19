@@ -9,10 +9,12 @@ const FX = (() => {
     let rings = [];   // ondes de choc / gerbes
     let shells = [];  // obus en vol (affichage)
     let wrecks = [];  // épaves qui coulent
+    let strikes = []; // frappes aériennes annoncées : { x, y, r, age, life, sx, sy }
+    let zones = [];   // zones de dégâts des explosions de missiles / torpilles (disque qui s'estompe)
     const recoil = new Map(); // "siège:tourelle" → recul 0..1
     const wakeAcc = new Map();
 
-    function reset() { parts = []; rings = []; shells = []; wrecks = []; recoil.clear(); wakeAcc.clear(); }
+    function reset() { parts = []; rings = []; shells = []; wrecks = []; zones = []; strikes = []; recoil.clear(); wakeAcc.clear(); }
 
     const R = (a, b) => a + Math.random() * (b - a);
     function add(p) { if (parts.length < MAX) parts.push(Object.assign({ age: 0, drag: 1, grow: 0, add: false, a0: 1, vx: 0, vy: 0, col: [255, 255, 255] }, p)); }
@@ -85,18 +87,49 @@ const FX = (() => {
             const info = ctxInfo.shipInfo(e.seat);
             recoil.set(e.seat + ":" + e.tur, 1);
             shell(e);
+            Sound.gun(e.sx, e.sy, ctxInfo.cls(e.seat) === "cuirasse", e.seat === ctxInfo.me);
             if (info) { const m = Sprites.muzzle(info.cls, info, e.tur); muzzleFlash(m.x, m.y, m.a, info.cls === "cuirasse" ? 1.5 : 1); }
             else muzzleFlash(e.sx, e.sy, Math.atan2(e.ty - e.sy, e.tx - e.sx));
         } else if (e.type === "splash") {
             if (e.land) dust(e.x, e.y); else splash(e.x, e.y);
+            Sound.splash(e.x, e.y);
         } else if (e.type === "hit") {
             explosion(e.x, e.y, 0.6 + Math.min(1, e.dmg / 110));
+            Sound.hit(e.x, e.y, e.seat === ctxInfo.me);
             if (e.seat === ctxInfo.me) cam.shake = Math.max(cam.shake, 10 + e.dmg * 0.1);
+        } else if (e.type === "resupply") { // coque réparée : soutes pleines
+            if (e.seat === ctxInfo.me) { notify("Coque réparée : munitions réapprovisionnées"); Sound.select(); }
+        } else if (e.type === "spawn") { // réapparition : onde bleutée
+            rings.push({ x: e.x, y: e.y, age: 0, life: 1.2, r0: 10, r1: 120, col: [150, 230, 255], add: true });
+            Sound.select();
+        } else if (e.type === "strike") { // frappe aérienne annoncée : cercle d'alerte, avions, sirène
+            strikes.push({ x: e.x, y: e.y, r: e.r, age: 0, life: e.delay, sx: e.sx, sy: e.sy });
+            Sound.strikeWarn(e.x, e.y); Sound.planes(e.x, e.y, e.delay);
+        } else if (e.type === "launch") {
+            if (e.k === "m" || e.k === "g") Sound.missileLaunch(e.x, e.y); else Sound.torpedoLaunch(e.x, e.y);
+            if (e.k === "m" || e.k === "g") { // panache de lancement vertical
+                muzzleFlash(e.x, e.y, e.h, 1.6);
+                for (let i = 0; i < 8; i++) add({ x: e.x + R(-6, 6), y: e.y + R(-6, 6), vx: R(-10, 10), vy: R(-10, 10), r: R(6, 10), grow: 14, life: R(2, 3.2), a0: 0.5, col: [210, 210, 210], drag: 1 });
+            } else for (let i = 0; i < 12; i++) add({ x: e.x + Math.cos(e.h) * 40 + R(-6, 6), y: e.y + Math.sin(e.h) * 40 + R(-6, 6), r: R(2, 4), grow: 5, life: R(1, 1.8), a0: 0.6, col: [235, 248, 255] }); // bulles de tube lance-torpilles
+        } else if (e.type === "boom") {
+            zones.push({ x: e.x, y: e.y, r: e.r, age: 0, life: 0.8, k: e.k });
+            if (e.k === "s") { // chapelet de bombes
+                for (let i = 0; i < 9; i++) explosion(e.x + R(-e.r * 0.75, e.r * 0.75), e.y + R(-e.r * 0.75, e.r * 0.75), 0.9 + Math.random() * 0.6);
+                Sound.bombs(e.x, e.y); cam.shake = Math.max(cam.shake, Math.hypot(e.x - ctxInfo.me_x, e.y - ctxInfo.me_y) < 500 ? 14 : 0);
+            } else if (e.k === "m" || e.k === "g") { explosion(e.x, e.y, e.k === "g" ? 1.6 : 2); Sound.explosion(e.x, e.y, 1.3); }
+            else { // torpille : colonne d'eau
+                Sound.torpedoBoom(e.x, e.y);
+                splash(e.x, e.y, 2.6);
+                rings.push({ x: e.x, y: e.y, age: 0, life: 1.4, r0: 10, r1: e.r * 0.9, col: [200, 240, 255] });
+                add({ x: e.x, y: e.y, r: 14, grow: 60, life: 0.35, a0: 0.9, col: [255, 255, 255], add: true });
+            }
+            if (Math.hypot(e.x - (ctxInfo.me_x ?? 1e9), e.y - (ctxInfo.me_y ?? 1e9)) < 600) cam.shake = Math.max(cam.shake, 8);
         } else if (e.type === "sink") {
             explosion(e.x, e.y, 2.4);
+            Sound.sink(e.x, e.y);
             for (let i = 0; i < 4; i++) setTimeout(() => explosion(e.x + R(-30, 30), e.y + R(-30, 30), 1.4), i * 220);
             const info = ctxInfo.shipInfo(e.seat);
-            wrecks.push({ cls: ctxInfo.cls(e.seat), color: PLAYER_COLORS[e.seat], x: e.x, y: e.y, h: e.h, tur: info ? info.tur : [0, 0, 0], age: 0, life: 6 });
+            wrecks.push({ cls: ctxInfo.cls(e.seat), color: seatColor(e.seat), x: e.x, y: e.y, h: e.h, tur: info ? info.tur : [0, 0, 0], age: 0, life: 6 });
             if (e.seat === ctxInfo.me) cam.shake = 24;
         }
     }
@@ -113,6 +146,10 @@ const FX = (() => {
         rings = rings.filter((r) => r.age < r.life);
         for (const s of shells) s.age += dt;
         shells = shells.filter((s) => s.age < s.flight);
+        for (const k of strikes) k.age += dt;
+        strikes = strikes.filter((k) => k.age < k.life);
+        for (const z of zones) z.age += dt;
+        zones = zones.filter((z) => z.age < z.life);
         for (const w of wrecks) w.age += dt;
         wrecks = wrecks.filter((w) => w.age < w.life);
         for (const [k, v] of recoil) { const n = v - dt * 4; if (n <= 0) recoil.delete(k); else recoil.set(k, n); }
@@ -132,6 +169,13 @@ const FX = (() => {
 
     /** Dessous : écume, gerbes, épaves (avant les navires). */
     function drawLow(g) {
+        for (const z of zones) { // la zone de dégâts, visible un instant : noyau plein puis bord
+            const t = z.age / z.life, col = z.k === "t" || z.k === "u" ? "120,220,255" : "255,150,70";
+            const gr = g.createRadialGradient(z.x, z.y, z.r * Cfg.FULL_FRAC, z.x, z.y, z.r);
+            gr.addColorStop(0, `rgba(${col},${0.35 * (1 - t)})`); gr.addColorStop(1, `rgba(${col},${0.05 * (1 - t)})`);
+            g.fillStyle = gr; g.beginPath(); g.arc(z.x, z.y, z.r, 0, 6.3); g.fill();
+            g.strokeStyle = `rgba(${col},${0.8 * (1 - t)})`; g.lineWidth = 2; g.beginPath(); g.arc(z.x, z.y, z.r, 0, 6.3); g.stroke();
+        }
         drawParts(g, false);
         for (const r of rings) {
             if (r.add) continue;
@@ -146,8 +190,39 @@ const FX = (() => {
         }
     }
 
+    /** Alerte au sol : cercle rouge pulsant + anneau qui se referme jusqu'à l'impact. */
+    function drawStrikeWarnings(g) {
+        for (const k of strikes) {
+            const left = 1 - k.age / k.life, pulse = 0.5 + 0.5 * Math.sin(k.age * 10);
+            g.fillStyle = `rgba(255,70,50,${0.07 + 0.08 * pulse})`; g.beginPath(); g.arc(k.x, k.y, k.r, 0, 6.3); g.fill();
+            g.strokeStyle = `rgba(255,90,60,${0.55 + 0.35 * pulse})`; g.lineWidth = 3; g.setLineDash([16, 10]); g.beginPath(); g.arc(k.x, k.y, k.r, 0, 6.3); g.stroke(); g.setLineDash([]);
+            g.strokeStyle = "rgba(255,220,120,0.9)"; g.lineWidth = 2.5; g.beginPath(); g.arc(k.x, k.y, k.r * left, 0, 6.3); g.stroke();
+            g.beginPath(); g.moveTo(k.x - 14, k.y); g.lineTo(k.x + 14, k.y); g.moveTo(k.x, k.y - 14); g.lineTo(k.x, k.y + 14); g.stroke();
+        }
+    }
+
+    /** Avions : trois silhouettes qui survolent la zone juste avant l'impact (cap = du porte-avions vers la cible). */
+    function drawPlanes(g) {
+        for (const k of strikes) {
+            const dur = 1.8, p = (k.age - (k.life - dur)) / dur;
+            if (p < 0 || p > 1) continue;
+            const dx = k.x - k.sx, dy = k.y - k.sy, n = Math.hypot(dx, dy) || 1, ux = dx / n, uy = dy / n, a = Math.atan2(uy, ux);
+            for (let i = 0; i < 3; i++) {
+                const q = p - i * 0.04, along = -1500 + 2200 * q, side = (i - 1) * 45;
+                if (q < 0 || q > 1) continue;
+                const x = k.x + ux * along - uy * side, y = k.y + uy * along + ux * side;
+                g.save(); g.translate(x + 14, y + 14); g.rotate(a); g.fillStyle = "rgba(0,0,0,0.22)"; g.fillRect(-9, -2, 18, 4); g.fillRect(-3, -11, 6, 22); g.restore(); // ombre
+                g.save(); g.translate(x, y); g.rotate(a);
+                g.fillStyle = "#c9d2da"; g.beginPath(); g.moveTo(14, 0); g.lineTo(-10, -3); g.lineTo(-10, 3); g.closePath(); g.fill(); // fuselage
+                g.fillStyle = "#9aa6b0"; g.beginPath(); g.moveTo(3, 0); g.lineTo(-6, -15); g.lineTo(-9, -15); g.lineTo(-6, 0); g.lineTo(-9, 15); g.lineTo(-6, 15); g.closePath(); g.fill(); // ailes
+                g.restore();
+            }
+        }
+    }
+
     /** Dessus : obus, flammes, fumée, éclairs (après les navires). */
     function drawHigh(g) {
+        drawStrikeWarnings(g); drawPlanes(g);
         drawParts(g, false);
         for (const s of shells) {
             const p = s.age / s.flight, x = s.sx + (s.tx - s.sx) * p, y = s.sy + (s.ty - s.sy) * p, alt = Math.sin(p * Math.PI);
@@ -167,5 +242,31 @@ const FX = (() => {
         g.globalCompositeOperation = "source-over";
     }
 
-    return { reset, wake, event, update, drawLow, drawHigh, recoilOf, splash, explosion };
+    /** Traînées : bulles pour les torpilles, flamme et fumée pour les missiles (une bouffée par image). */
+    function trail(p, dt) {
+        if (p.k === "t") add({ x: p.x, y: p.y, r: 2, grow: 3, life: 2.4, a0: 0.5, col: [235, 248, 255] });
+        else if (p.k === "u") for (let i = 0; i < 2; i++) add({ x: p.x - Math.cos(p.h) * i * 12, y: p.y - Math.sin(p.h) * i * 12, r: 2.5, grow: 4, life: 1.8, a0: 0.55, col: [200, 245, 255] }); // torpille téléguidée : sillage de bulles dense
+        else if (p.k === "g") { // téléguidé : sillage blanc-bleu très long (il va à 900 u/s : une bouffée tous les ~15 u)
+            for (let i = 0; i < 2; i++) add({ x: p.x - Math.cos(p.h) * (6 + i * 14), y: p.y - Math.sin(p.h) * (6 + i * 14), r: 3, grow: 6, life: 1.2, a0: 0.45, col: [220, 235, 255], drag: 0.6 });
+            add({ x: p.x - Math.cos(p.h) * 8, y: p.y - Math.sin(p.h) * 8, r: 4, grow: -8, life: 0.25, a0: 1, col: [150, 200, 255], add: true });
+        } else {
+            add({ x: p.x - Math.cos(p.h) * 8, y: p.y - Math.sin(p.h) * 8, r: 3.5, grow: 9, life: 1.8, a0: 0.4, col: [215, 215, 215], drag: 0.8 });
+            add({ x: p.x - Math.cos(p.h) * 6, y: p.y - Math.sin(p.h) * 6, r: 3, grow: -4, life: 0.18, a0: 1, col: [255, 170, 70], add: true });
+        }
+    }
+
+    /** Corps des projectiles : torpilles sous les navires (low = true), missiles au-dessus. */
+    function drawProj(g, list, low) {
+        for (const p of list) {
+            if ((p.k === "t" || p.k === "u") !== low) continue; // torpilles sous les navires
+            g.save(); g.translate(p.x, p.y); g.rotate(p.h);
+            if (p.k === "u") { g.fillStyle = p.own ? "#c9f3ff" : "#ff8a7a"; g.fillRect(-14, -2.6, 28, 5.2); g.fillStyle = "#1f6f94"; g.fillRect(6, -2.6, 8, 5.2); g.fillStyle = "#2c333a"; g.fillRect(-15, -4, 4, 8); }
+            else if (p.k === "t") { g.fillStyle = p.own ? "#e9f4ff" : "#ff8a7a"; g.fillRect(-9, -2.2, 18, 4.4); g.fillStyle = "#2c333a"; g.fillRect(5, -2.2, 4, 4.4); }
+            else if (p.k === "g") { g.fillStyle = "#ffffff"; g.fillRect(-12, -2, 26, 4); g.fillStyle = p.own ? "#46c8ff" : "#ff5a4a"; g.fillRect(6, -2, 7, 4); g.fillStyle = "#9fb2c4"; g.fillRect(-13, -5, 5, 10); }
+            else { g.fillStyle = "#f3f3f3"; g.fillRect(-9, -2.4, 18, 4.8); g.fillStyle = p.own ? "#5bb0ff" : "#ff5a4a"; g.fillRect(4, -2.4, 5, 4.8); g.fillStyle = "#aaa"; g.fillRect(-10, -4, 4, 8); }
+            g.restore();
+        }
+    }
+
+    return { reset, wake, trail, drawProj, event, update, drawLow, drawHigh, recoilOf, splash, explosion, pendingStrikes: () => strikes };
 })();

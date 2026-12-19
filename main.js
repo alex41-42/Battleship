@@ -50,6 +50,7 @@ function gameLoop() {
         drawBattle(deltaTime);
     }
 
+    if (pressed.has("m")) Sound.toggleMute(); // M : son coupé / activé, partout
     radarAngle += Math.PI / 100;
     click = null;
     pressed.clear();

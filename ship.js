@@ -9,6 +9,7 @@
  * Entrée d'un navire (ship.input) :
  *   { u, d, l, r : touches (avant, arrière, barre gauche, barre droite),
  *     aim: {x, y} point visé, fire: bool,
+ *     wpn: arme sélectionnée (0 canons, 1 missiles, 2 torpilles), dive: plongée demandée,
  *     thrTarget, rud : (bots) manette et barre analogiques, remplacent les touches }
  */
 (function (BN) {
@@ -24,11 +25,16 @@
       id, seat, name: entry.name, clsId: entry.cls, cfg: cls, bot: Boolean(entry.bot),
       x: spawn.x, y: spawn.y, h: spawn.h, vx: 0, vy: 0, w: 0, // w : vitesse de rotation (rad/s)
       thr: 0, rud: 0,                                          // manette (-0.3..1) et barre (-1..1)
-      hp: cls.hp, alive: true, kills: 0, damageDealt: 0,
+      hp: cls.hp, alive: true, kills: 0, deaths: 0, damageDealt: 0,
+      respawnAt: null, nextCls: null, shieldUntil: 0,           // deathmatch : réapparition, navire choisi, protection
       tur: cls.turrets.map(() => 0),                           // angle de chaque tourelle / coque
       rel: cls.turrets.map((_, i) => 0.6 + i * 0.5),           // rechargement restant (s), décalé
       revealUntil: 0, lastHit: null,
-      input: { u: false, d: false, l: false, r: false, aim: null, fire: false },
+      dmgAt: -99, regen: 0,                                    // dernier dégât subi ; état de réparation (0 non, 1 mer, 2 à l'abri)
+      depth: 0,                                                // 0 = en surface, 1 = plongé (sous-marin)
+      ammo: [cls.carrier ? cls.strikes : cls.missiles, cls.torpedoes, cls.guided], wrel: [0, 0, 0], // [missiles | frappes, salves de torpilles, missiles téléguidés] et rechargements
+      hurt: false,       // [missiles, salves de torpilles] et leurs rechargements
+      input: { u: false, d: false, l: false, r: false, aim: null, fire: false, wpn: 0, dive: false },
       radar: { a: 0, contacts: new Map() },
     };
   }
@@ -46,6 +52,11 @@
     const c = Math.cos(ship.h), s = Math.sin(ship.h);
     return [-1, 0, 1].map((k) => ({ x: ship.x + c * L * k, y: ship.y + s * L * k, r }));
   }
+
+  /** Plongé : invisible au radar, hors de portée des armes de surface. */
+  const isHidden = (ship) => ship.depth > C.HIDDEN_DEPTH;
+  /** Assez proche de la surface pour être touché par obus et missiles. */
+  const isSurfaced = (ship) => ship.depth < C.SHALLOW;
 
   /** Un point est-il sur la coque (rectangle agrandi pour pardonner la dispersion) ? */
   function hullContains(ship, px, py, margin = 7) {
@@ -88,6 +99,8 @@
    */
   function stepShip(s, input, dt, world) {
     const c = s.cfg;
+    if (c.canDive) s.depth = U.clamp(s.depth + (input.dive ? 1 : -1) * dt / C.DIVE_TIME, 0, 1);
+    const vmax = c.maxSpeed * (1 - C.SUB_SLOW * s.depth); // plongé : moins vite
     // Manette des gaz : continue, comme un télégraphe de machines.
     if (input.thrTarget != null) {
       s.thr += U.clamp(U.clamp(input.thrTarget, REVERSE_MAX, 1) - s.thr, -C.THR_RATE * dt, C.THR_RATE * dt);
@@ -100,7 +113,7 @@
     const ch = Math.cos(s.h), sh = Math.sin(s.h);
     let fwd = s.vx * ch + s.vy * sh;
     let lat = -s.vx * sh + s.vy * ch;
-    const target = s.thr * c.maxSpeed;
+    const target = s.thr * vmax;
     const accelerating = Math.abs(target) > Math.abs(fwd) && Math.sign(target) === Math.sign(fwd || target);
     const a = accelerating ? c.accel : c.decel;
     fwd += U.clamp(target - fwd, -a * dt, a * dt);
@@ -109,7 +122,7 @@
     s.vy = fwd * sh + lat * ch;
 
     // Rotation progressive : la barre n'agit que si l'eau circule sur le gouvernail.
-    const flow = U.clamp(Math.abs(fwd) / (c.maxSpeed * 0.3), 0, 1);
+    const flow = U.clamp(Math.abs(fwd) / (vmax * 0.3), 0, 1);
     const wTarget = s.rud * c.turn * flow * (fwd < -0.5 ? -1 : 1);
     s.w += U.clamp(wTarget - s.w, -c.turnAccel * dt, c.turnAccel * dt);
     s.h = U.wrap(s.h + s.w * dt);
@@ -134,5 +147,5 @@
     }
   }
 
-  BN.Ship = { createShip, stepShip, stepTurrets, turretPos, hullCircles, hullContains, REVERSE_MAX };
+  BN.Ship = { createShip, stepShip, stepTurrets, turretPos, hullCircles, hullContains, isHidden, isSurfaced, REVERSE_MAX };
 })((globalThis.BN = globalThis.BN || {}));

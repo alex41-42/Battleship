@@ -29,26 +29,31 @@ function drawSetup() {
         fillRect(ctx, fx, top + 24, fw, 120, [20, 26, 40]);
         ctx.save(); ctx.beginPath(); ctx.rect(fx, top + 24, fw, 120); ctx.clip();
         ctx.translate(bx, by); ctx.scale(Math.min(1.7, (fw - 30) / c.length), Math.min(1.7, (fw - 30) / c.length));
-        Sprites.draw(ctx, G.cls, PLAYER_COLORS[G.seat], { x: 0, y: 0, h: Math.sin(performance.now() / 2500) * 0.3, tur: c.turrets.map(() => Math.sin(performance.now() / 900) * 0.8) });
+        Sprites.draw(ctx, G.cls, seatColor(G.seat), { x: 0, y: 0, h: Math.sin(performance.now() / 2500) * 0.3, tur: c.turrets.map(() => Math.sin(performance.now() / 900) * 0.8) });
         ctx.restore();
         let yy = drawParagraph(ctx, c.desc, fx, top + 166, fw, 14, ThemeColors.text) + 10;
         for (const [label, f] of STAT_BARS) {
             drawText(ctx, label, fx, yy + 10, 12, ThemeColors.text);
             fillRect(ctx, fx + 90, yy, fw - 90, 10, [30, 36, 52]);
-            fillRect(ctx, fx + 90, yy, (fw - 90) * U.clamp(f(c), 0.05, 1), 10, PLAYER_COLORS[G.seat]);
+            fillRect(ctx, fx + 90, yy, (fw - 90) * U.clamp(f(c), 0.05, 1), 10, seatColor(G.seat));
             yy += 18;
         }
         drawText(ctx, `${c.turrets.length} tourelle(s) · ${c.dmg} dégâts · recharge ${c.reload}s`, fx, yy + 14, 12, ThemeColors.text);
+        drawText(ctx, c.carrier ? `${c.strikes} frappes aériennes · ${c.guided} téléguidés · vision de toute la carte` : `${c.missiles} missiles · ${c.torpedoes} salve(s) de torpilles${c.guided ? " · " + c.guided + (c.canDive ? " torpilles guidées" : " téléguidés") : ""} · sonar ${c.sonar} u${c.canDive ? " · plonge" : ""}`, fx, yy + 32, 12, [255, 215, 90]);
     }
     // --- joueurs + actions
     const px = Math.max(fx + fw + 24, SCREEN_WIDTH - 260), pw = SCREEN_WIDTH - px - pad;
     if (pw > 150) {
         drawText(ctx, "Joueurs", px, top + 14, 16, ThemeColors.title);
         let py = top + 28;
+        if (G.isHost) { if (button("Mode : " + modeLabel(G.teams, G.dm), px, py, pw, 28, { size: 13 })) G.host.setTeams(G.dm ? 0 : G.teams === 0 ? 3 : G.teams === 3 ? 2 : "dm"); }
+        else drawText(ctx, "Mode : " + modeLabel(G.teams, G.dm), px, py + 18, 13, ThemeColors.sel_text);
+        py += 36;
         for (let i = 0; i < Cfg.PLAYERS; i++) {
+            if (G.teams && i % G.teams === 0) { drawText(ctx, "Équipe " + TEAM_NAMES[teamOf(i)], px, py + 11, 11, TEAM_TEXT[teamOf(i)]); py += 16; }
             const s = G.lobby[i];
             const label = s ? `${s.name} ${s.ready ? "✓ prêt" : "se prépare"}` : "libre (un bot au lancement)";
-            fillRect(ctx, px, py + 3, 4, 14, PLAYER_COLORS[i]);
+            fillRect(ctx, px, py + 3, 4, 14, seatColor(i));
             drawText(ctx, label, px + 12, py + 15, 14, s ? ThemeColors.sel_text : ThemeColors.text, s ? 1 : 0.6);
             py += 22;
         }

@@ -14,6 +14,7 @@ function button(label, x, y, w, h, o = {}) {
     drawText(ctx, label, x + w * 0.5, y + h * 0.5 + size * 0.33, size, ThemeColors["title"], enabled ? 1 : 0.4, true);
     if (hover && click) {
         click = null; // le clic est consommé : la carte ne le reçoit pas
+        Sound.click();
         return true;
     }
     return false;
