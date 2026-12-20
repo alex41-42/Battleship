@@ -65,15 +65,15 @@
    *  canDive : peut plonger
    */
   const ARMS = {
-    destroyer: { missiles: 4, torpedoes: 3, guided: 2, sonar: 1300 },
-    croiseur: { missiles: 6, torpedoes: 2, guided: 2, sonar: 900 },
-    cuirasse: { missiles: 3, torpedoes: 1, guided: 2, sonar: 650 },
-    eclaireur: { missiles: 3, torpedoes: 1, guided: 1, sonar: 1100 },
-    furtif: { missiles: 4, torpedoes: 2, guided: 2, sonar: 900 },
-    sousmarin: { missiles: 2, torpedoes: 5, guided: 2, sonar: 900, canDive: true },
-    porteavions: { missiles: 0, torpedoes: 0, strikes: 8, guided: 6, sonar: 500 }, // pas de missiles ni de torpilles : la frappe aérienne prend la touche 2
+    destroyer: { missiles: 4, torpedoes: 3, guided: 2, asw: 3, sonar: 1300 },
+    croiseur: { missiles: 6, torpedoes: 2, guided: 2, asw: 1, sonar: 900 },
+    cuirasse: { missiles: 3, torpedoes: 1, guided: 2, asw: 1, sonar: 650 },
+    eclaireur: { missiles: 3, torpedoes: 1, guided: 1, asw: 1, sonar: 1100 },
+    furtif: { missiles: 4, torpedoes: 2, guided: 2, asw: 1, sonar: 900 },
+    sousmarin: { missiles: 2, torpedoes: 5, guided: 2, asw: 1, sonar: 900, canDive: true },
+    porteavions: { missiles: 0, torpedoes: 0, strikes: 8, guided: 6, asw: 1, sonar: 500 }, // pas de missiles ni de torpilles : la frappe aérienne prend la touche 2
   };
-  for (const id in ARMS) Object.assign(CLASSES[id], { canDive: false, guided: 0 }, ARMS[id]);
+  for (const id in ARMS) Object.assign(CLASSES[id], { canDive: false, guided: 0, asw: 0 }, ARMS[id]);
 
   const WORLD = 6000; // 6 joueurs : carte agrandie (5000 à 4 joueurs)
   const M = 520; // distance des points de départ aux bords
@@ -98,6 +98,9 @@
     // Un sous-marin ne peut le lancer qu'à faible profondeur ; comme les missiles, il épargne les navires plongés.
     GUIDED: { speed: 900, turnRate: 2.6, range: 3600, dmg: 100, radius: 110, reload: 5 },
     // Torpille téléguidée (tous les navires sauf le porte-avions, qui a le missile GUIDED) : sous l'eau, donc tirable en plongée pour le sous-marin, touche tout navire (même plongé), s'écrase sur les îles.
+    // Torpille anti-sous-marine : se dirige seule vers le sous-marin ennemi le plus proche (plongé ou non), ignore les navires de surface
+    ASW: { speed: 420, turnRate: 2.0, range: 2400, lock: 1500, dmg: 170, radius: 110, reload: 7 },
+    SUB_REGEN_MUL: 0.35, // un sous-marin plongé se répare bien plus lentement
     GUIDED_TORP: { speed: 700, turnRate: 2.2, range: 3000, dmg: 150, radius: 120, reload: 9 },
     TORPEDO: { speed: 80, range: 1800, dmg: 240, radius: 170, arm: 2.0, reload: 6, fan: 0.1, count: 3 },
     FULL_FRAC: 0.35, MIN_FRAC: 0.4,
@@ -119,6 +122,12 @@
     REVEAL_RANGE: 1800,    // un navire qui tire se trahit jusqu'à cette distance...
     REVEAL_TIME: 3.5,      // ...pendant ce nombre de secondes
     RADAR_PERIOD: 3.5,     // durée d'un tour de balayage
+    // Météo : brouillards et tempêtes dérivantes (voir ship.js envAt)
+    WEATHER: { first: 15, every: 28, jitter: 14, max: 4, life: [70, 110], fade: 8,
+      fogR: [650, 1050], stormR: [500, 800], drift: [6, 14], wind: 14,
+      fogVisual: 0.65, fogSensor: 0.5, stormSensor: 0.55, stormSpeed: 0.2, stormTurn: 0.3, stormSpread: 0.9 },
+    // Collision avec une île : dégâts = (vitesse d'impact - seuil) * facteur
+    CRASH: { threshold: 6, factor: 3.5, cooldown: 0.8 },
     CONTACT_LIFE: 9,       // un écho s'efface après ces secondes sans nouveau ping
     MATCH_TIME: 720,       // fin de partie : le plus de coque restante gagne
     ISLANDS: 14,

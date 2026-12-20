@@ -55,6 +55,19 @@ Classe `porteavions` : 1800 PV, 18 nœuds max, canons faibles (22 dégâts), auc
 - **Réparation** : après 6 s sans dégâts la coque se répare (0,8 % des PV max/s) ; **à l'abri** (moins de 350 u d'une île et aucun ennemi à moins de 2400 u avec ligne de vue) c'est 3 %/s. Le HUD affiche « réparation » ou « À L'ABRI ».
 - Bots : très touchés (< 35 % PV), ils filent derrière l'île la plus proche jusqu'à 75 %.
 
+## Météo et collisions
+- **Brouillard / tempête** : un événement apparaît toutes les ~28 s (±14 s), 4 au maximum, dérive en ligne droite 70–110 s avec fondu d'apparition (8 s). Position analytique (`BN.Ship.envAt`) : l'hôte et les clients prédisent la même chose sans synchronisation supplémentaire ; l'instantané transporte la liste.
+- Brouillard : vue directe ×(1−0,65·intensité), sonar ×(1−0,5·intensité) (le pire des deux positions, observateur ou cible).
+- Tempête : radar et sonar ×(1−0,55·i), vue ×(1−0,3·i), vitesse max −20 %, rotation −30 %, vent (~14 u/s), embardées, dispersion des obus ×(1+0,9·i). Vision globale du porte-avions inchangée.
+- **Collision avec une île** : dégâts hôte = (vitesse d'impact − 6) × 3,5 (délai 0,8 s entre deux chocs), événement `crash` (poussière, son, secousse). Aucun dégât sous bouclier de réapparition ni contre le bord de la carte ; un navire achevé par l'île crédite son dernier agresseur (10 s).
+- Réglages : `WEATHER` et `CRASH` dans `config.js` ; `weather:false` dans les options du monde désactive la météo. Tests : `tests/t_weather.js`.
+
+## Arme anti-sous-marine (touche 5)
+- Torpille autoguidée `ASW` (config.js) : vitesse 420, virage 2,0 rad/s, portée 2400, accrochage 1500 u (×sonar météo), dégâts 170, rayon 110, recharge 7 s. Tirée dans la direction du curseur, elle vise le sous-marin ennemi le plus proche (plongé ou non) ; sans cible elle file droit. Elle ne touche que les sous-marins (les navires de surface sont ignorés), jamais les alliés ni les navires sous bouclier.
+- Stock : destroyer 3, autres classes 1 (`asw` dans `ARMS`) ; fait partie du réapprovisionnement à 100 % de coque. Les bots l'utilisent sur un sous-marin identifié à portée.
+- Sous-marins plongés : réparation × `SUB_REGEN_MUL` (0,35).
+- Tests : `tests/t_asw.js`.
+
 ## Radar
 Balayage de 3,5 s/tour, nord en haut. Une cible n'est « pingée » que quand le faisceau la croise : écho `?` (1) → classe + vitesse (2) → position fiable (3), puis l'écho s'estompe (9 s). Vue directe 900 u. Tirer te trahit à 1800 u pendant 3,5 s.
 

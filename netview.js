@@ -98,6 +98,7 @@ function viewOnSnap(m) {
         const at = m.t - c.age, prev = V.pings.get(c.id);
         if (prev === undefined || at > prev + 0.5) { V.pings.set(c.id, at); Sound.ping(c.lock); }
     }
+    V.weather = m.weather || []; V.simT = m.t;
     V.radar = m.radar; V.over = m.over; V.winner = m.winner; V.timeLeft = m.timeLeft;
 
     // --- événements (dédoublonnés par identifiant)
@@ -118,7 +119,8 @@ function viewPredict(dt, input) {
     V.acc += Math.min(dt, 0.1);
     const step = 1 / Cfg.TICK;
     while (V.acc >= step) {
-        BN.Ship.stepShip(me, input, step, V.world);
+        V.simT = (V.simT || 0) + step;
+        BN.Ship.stepShip(me, input, step, V.world, { list: V.weather, t: V.simT });
         BN.Ship.stepTurrets(me, input.aim, step);
         V.acc -= step;
     }

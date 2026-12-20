@@ -121,7 +121,7 @@ const HUD = (() => {
     // ----------------------------------------- armes, munitions, profondeur
     /** Barre d'armes : 1 canons (illimités), 2 missiles, 3 torpilles. Cliquable ; la jauge basse = rechargement. */
     /** Armes de la classe dans l'ordre des touches 1, 2, 3, 4 : 0 canons, 1 missiles (frappe pour le porte-avions), 2 torpilles, 3 téléguidé. */
-    const slotIds = (cfg) => (cfg.carrier ? [0, 1, 3] : cfg.guided > 0 ? [0, 1, 2, 3] : [0, 1, 2]);
+    const slotIds = (cfg) => (cfg.carrier ? [0, 1, 3, 4] : cfg.guided > 0 ? [0, 1, 2, 3, 4] : [0, 1, 2, 4]);
     function weapons(me) {
         const w = Math.min(120, (SCREEN_WIDTH - 340) / 3), y = SCREEN_HEIGHT - 112;
         if (w < 70) return;
@@ -132,6 +132,7 @@ const HUD = (() => {
             2: { label: "Torpilles", n: me.ammo[1], ready: me.ammo[1] > 0, rel: me.wrel[1] / Cfg.TORPEDO.reload },
             3: !me.cfg.carrier ? { label: "Torp.guidée", n: me.ammo[2], ready: me.ammo[2] > 0, rel: me.wrel[2] / Cfg.GUIDED_TORP.reload } : { label: "Guidé", n: me.ammo[2], ready: me.ammo[2] > 0, rel: me.wrel[2] / Cfg.GUIDED.reload },
         };
+        defs[4] = { label: "Anti-sm", n: me.ammo[3], ready: me.ammo[3] > 0, rel: me.wrel[3] / Cfg.ASW.reload };
         const ids = slotIds(me.cfg), n = ids.length, w2 = Math.min(120, (SCREEN_WIDTH - 340) / n), xs = SCREEN_WIDTH / 2 - (w2 * n + 4 * (n - 1)) / 2;
         ids.forEach((id, i) => {
             const s = defs[id], x = xs + i * (w2 + 4);
@@ -164,6 +165,7 @@ const HUD = (() => {
         ctx.strokeStyle = "rgba(120,200,255,0.6)"; ctx.lineWidth = 1.5; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.s - 1, r.s - 1);
         ctx.fillStyle = "rgba(110,150,110,0.85)";
         for (const o of V.world.islands) { ctx.beginPath(); ctx.arc(X(o.x), Y(o.y), Math.max(2, o.r * k), 0, 6.3); ctx.fill(); }
+        Weather.drawMap(ctx, X, Y, k);
         for (const kk of FX.pendingStrikes()) { // frappes annoncées
             ctx.strokeStyle = "rgba(255,110,70,0.95)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X(kk.x), Y(kk.y), Math.max(4, kk.r * k) * (0.6 + 0.4 * (1 - kk.age / kk.life)), 0, 6.3); ctx.stroke();
         }
@@ -192,6 +194,10 @@ const HUD = (() => {
         ctx.moveTo(mouseX + 6, mouseY); ctx.lineTo(mouseX + 20, mouseY); ctx.moveTo(mouseX, mouseY - 20); ctx.lineTo(mouseX, mouseY - 6);
         ctx.moveTo(mouseX, mouseY + 6); ctx.lineTo(mouseX, mouseY + 20); ctx.stroke();
         const wpn = BATTLE.wpn;
+        if (wpn === 4) { // anti-sous-marin : tir dans la direction visée, puis autoguidage
+            drawText(ctx, V.proj.list.some((p) => p.own && p.k === "a" && p.lk) ? "ANTI-SM · sous-marin accroché" : "ANTI-SM · s'autoguide vers un sous-marin (≤ " + Cfg.ASW.lock + " u)", Math.min(mouseX + 20, SCREEN_WIDTH - 300), mouseY + 32, 12, [170, 255, 190]);
+            return;
+        }
         if (wpn === 3) { // missile téléguidé : il tourne vers ton curseur ; zone d'explosion autour du curseur
             const GW = me.cfg.carrier ? Cfg.GUIDED : Cfg.GUIDED_TORP, rr = Math.max(GW.radius * cam.zoom, 6);
             ctx.strokeStyle = "rgba(120,210,255,0.9)"; ctx.fillStyle = "rgba(120,210,255,0.12)"; ctx.setLineDash([5, 5]); ctx.lineWidth = 2;

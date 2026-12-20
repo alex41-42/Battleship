@@ -89,10 +89,12 @@ function drawBattle(dt) {
     }
     FX.drawProj(ctx, projs, false); // missiles : au-dessus
     FX.drawHigh(ctx);
+    Weather.drawWorld(ctx, BATTLE.t);
     if (me.alive) HUD.worldOverlay(me, BATTLE.t);
 
     // --- interface (écran)
     screenSpace(ctx);
+    Weather.drawScreen(ctx, me, dt);
     const visible = new Set(ships.map((s) => s.id));
     for (const s of ships) { // nom + coque au-dessus des navires
         if (s.self || !s.alive) continue;

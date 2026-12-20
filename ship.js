@@ -32,7 +32,7 @@
       revealUntil: 0, lastHit: null,
       dmgAt: -99, regen: 0,                                    // dernier dégât subi ; état de réparation (0 non, 1 mer, 2 à l'abri)
       depth: 0,                                                // 0 = en surface, 1 = plongé (sous-marin)
-      ammo: [cls.carrier ? cls.strikes : cls.missiles, cls.torpedoes, cls.guided], wrel: [0, 0, 0], // [missiles | frappes, salves de torpilles, missiles téléguidés] et rechargements
+      ammo: [cls.carrier ? cls.strikes : cls.missiles, cls.torpedoes, cls.guided, cls.asw], wrel: [0, 0, 0, 0], // [missiles | frappes, salves de torpilles, missiles téléguidés] et rechargements
       hurt: false,       // [missiles, salves de torpilles] et leurs rechargements
       input: { u: false, d: false, l: false, r: false, aim: null, fire: false, wpn: 0, dive: false },
       radar: { a: 0, contacts: new Map() },
@@ -69,6 +69,7 @@
   /** Repousse le navire hors des îles et des bords ; retourne true s'il a touché. */
   function collide(ship, world) {
     let touched = false;
+    ship.impact = 0; // vitesse d'impact contre une île sur ce pas (dégâts calculés par l'hôte)
     for (const circle of hullCircles(ship)) {
       for (const isl of world.islands) {
         const dx = circle.x - isl.x, dy = circle.y - isl.y;
@@ -78,6 +79,7 @@
         ship.x += nx * (min - d);
         ship.y += ny * (min - d);
         const into = ship.vx * nx + ship.vy * ny;
+        if (-into > ship.impact) ship.impact = -into;
         if (into < 0) { ship.vx -= into * nx * 1.2; ship.vy -= into * ny * 1.2; } // on perd la vitesse vers l'île
         ship.vx *= 0.97; ship.vy *= 0.97;
         touched = true;
@@ -97,10 +99,33 @@
    * poussée par l'hélice ; la composante latérale est freinée par la quille
    * (latDrag), d'où le dérapage dans les virages serrés.
    */
-  function stepShip(s, input, dt, world) {
+  /**
+   * Météo à un endroit et un instant : événements {k:"fog"|"storm", x, y, vx, vy, r, t0, life}
+   * qui dérivent en ligne droite (position analytique : hôte et clients s'accordent sans synchro).
+   * Intensité 0..1 : plein cœur, décroissante sur le bord, avec fondu à l'apparition/disparition.
+   */
+  function envAt(list, x, y, t) {
+    const env = { fog: 0, storm: 0, wx: 0, wy: 0 };
+    if (!list) return env;
+    const F = C.WEATHER.fade;
+    for (const e of list) {
+      const age = t - e.t0;
+      if (age < 0 || age > e.life) continue;
+      const d = Math.hypot(x - (e.x + e.vx * age), y - (e.y + e.vy * age));
+      if (d >= e.r) continue;
+      const k = Math.min(1, (e.r - d) / (0.35 * e.r)) * Math.min(1, age / F, (e.life - age) / F);
+      if (e.k === "fog") env.fog = Math.max(env.fog, k);
+      else if (k > env.storm) { env.storm = k; env.wx = Math.cos(e.wind) * C.WEATHER.wind * k; env.wy = Math.sin(e.wind) * C.WEATHER.wind * k; }
+    }
+    return env;
+  }
+
+  function stepShip(s, input, dt, world, wx) {
     const c = s.cfg;
+    const env = wx ? envAt(wx.list, s.x, s.y, wx.t) : null;
+    const storm = env ? env.storm : 0;
     if (c.canDive) s.depth = U.clamp(s.depth + (input.dive ? 1 : -1) * dt / C.DIVE_TIME, 0, 1);
-    const vmax = c.maxSpeed * (1 - C.SUB_SLOW * s.depth); // plongé : moins vite
+    const vmax = c.maxSpeed * (1 - C.SUB_SLOW * s.depth) * (1 - C.WEATHER.stormSpeed * storm); // plongé ou en tempête : moins vite
     // Manette des gaz : continue, comme un télégraphe de machines.
     if (input.thrTarget != null) {
       s.thr += U.clamp(U.clamp(input.thrTarget, REVERSE_MAX, 1) - s.thr, -C.THR_RATE * dt, C.THR_RATE * dt);
@@ -123,7 +148,7 @@
 
     // Rotation progressive : la barre n'agit que si l'eau circule sur le gouvernail.
     const flow = U.clamp(Math.abs(fwd) / (vmax * 0.3), 0, 1);
-    const wTarget = s.rud * c.turn * flow * (fwd < -0.5 ? -1 : 1);
+    const wTarget = s.rud * c.turn * (1 - C.WEATHER.stormTurn * storm) * flow * (fwd < -0.5 ? -1 : 1);
     s.w += U.clamp(wTarget - s.w, -c.turnAccel * dt, c.turnAccel * dt);
     s.h = U.wrap(s.h + s.w * dt);
     // Un virage serré coûte de la vitesse.
@@ -132,6 +157,10 @@
 
     s.x += s.vx * dt;
     s.y += s.vy * dt;
+    if (env && storm > 0) { // vent qui drosse le navire, houle qui fait embarder
+      s.x += env.wx * dt; s.y += env.wy * dt;
+      s.h = U.wrap(s.h + Math.sin(wx.t * 1.9 + s.id * 2.3) * 0.22 * storm * dt * 6);
+    }
     return collide(s, world);
   }
 
@@ -147,5 +176,5 @@
     }
   }
 
-  BN.Ship = { createShip, stepShip, stepTurrets, turretPos, hullCircles, hullContains, isHidden, isSurfaced, REVERSE_MAX };
+  BN.Ship = { envAt, createShip, stepShip, stepTurrets, turretPos, hullCircles, hullContains, isHidden, isSurfaced, REVERSE_MAX };
 })((globalThis.BN = globalThis.BN || {}));

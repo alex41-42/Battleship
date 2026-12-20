@@ -38,10 +38,11 @@
    */
   function createWorld(entries, seed = 1, opts = {}) {
     const crand = U.mulberry32(seed + 7919); // hasard du combat, reproductible
+    const wrand = U.mulberry32(seed + 31337); // hasard de la météo (indépendant du combat)
     const w = {
       seed, size: C.WORLD, t: 0, islands: makeIslands(seed),
       ships: entries.map((e, seat) => S.createShip(seat, e, C.SPAWNS[seat])),
-      shells: [], proj: [], strikes: [], events: [], nextEvent: 1, nextShell: 1, nextProj: 1,
+      shells: [], proj: [], strikes: [], weather: [], nextWeatherAt: C.WEATHER.first, nextWeatherId: 1, weatherOn: opts.weather !== false, events: [], nextEvent: 1, nextShell: 1, nextProj: 1,
       winner: null, winnerTeam: null, over: false, dm: Boolean(opts.dm), matchTime: opts.dm ? C.DM_TIME : C.MATCH_TIME, timeLeft: opts.dm ? C.DM_TIME : C.MATCH_TIME, onRespawn: null, teams: Boolean(opts.teams) && !opts.dm, teamSize: opts.dm ? 0 : opts.teams === true ? 3 : [2, 3].includes(Number(opts.teams)) ? Number(opts.teams) : 0,
     };
     for (const s of w.ships) s.team = w.teamSize ? Math.floor(s.seat / w.teamSize) : s.seat; // chacun pour soi : une équipe par joueur
@@ -88,7 +89,7 @@
         if (Math.abs(U.wrap(want - angle)) > C.TURRET_TOLERANCE) continue; // pas encore pointée
         const d = Math.min(U.dist(p.x, p.y, aim.x, aim.y), c.range);
         if (d < 50) continue;
-        const a = angle + U.gauss(crand) * c.spread;
+        const a = angle + U.gauss(crand) * c.spread * (1 + C.WEATHER.stormSpread * envOf(ship).storm);
         const dd = d * (1 + U.gauss(crand) * 0.012);
         let tx = p.x + Math.cos(a) * dd, ty = p.y + Math.sin(a) * dd;
         const sx = p.x + Math.cos(angle) * 20, sy = p.y + Math.sin(angle) * 20; // bouche du canon
@@ -210,18 +211,46 @@
       emit({ type: "launch", k: sub ? "u" : "g", seat: ship.id, x: ship.x, y: ship.y, h });
     }
 
+    // ----- torpille anti-sous-marine : tirée dans la direction visée, puis se dirige seule vers un sous-marin -----
+    function fireAsw(ship) {
+      const A = C.ASW, aim = ship.input.aim;
+      if (!aim || ship.ammo[3] <= 0 || ship.wrel[3] > 0) return;
+      const h = Math.atan2(aim.y - ship.y, aim.x - ship.x);
+      w.proj.push({ id: w.nextProj++, k: "a", owner: ship.id, x: ship.x + Math.cos(h) * (ship.cfg.length / 2 + 10), y: ship.y + Math.sin(h) * (ship.cfg.length / 2 + 10), h,
+        speed: A.speed, vx: Math.cos(h) * A.speed, vy: Math.sin(h) * A.speed, t0: w.t, life: A.range / A.speed, dmg: A.dmg, radius: A.radius, lockId: null });
+      ship.ammo[3]--; ship.wrel[3] = A.reload;
+      emit({ type: "launch", k: "a", seat: ship.id, x: ship.x, y: ship.y, h });
+    }
+
+    /** Sous-marin ennemi le plus proche du projectile, dans la portée d'accrochage (réduite par brouillard / tempête). */
+    function aswTarget(p) {
+      const owner = w.ships[p.owner];
+      let best = null, bd = Infinity;
+      for (const s of w.ships) {
+        if (!s.alive || !s.cfg.canDive || s === owner || ally(s, owner) || s.shieldUntil > w.t) continue;
+        const d = U.dist(p.x, p.y, s.x, s.y);
+        if (d < Math.min(bd, C.ASW.lock * wxMul(owner, s).sonar)) { best = s; bd = d; }
+      }
+      return best;
+    }
+
     const fireSelected = (ship) => {
       const k = ship.input.wpn;
+      if (k === 4) return fireAsw(ship);
       return k === 3 ? fireGuided(ship) : k === 1 ? (ship.cfg.carrier ? fireStrike(ship) : fireMissile(ship)) : k === 2 ? fireTorpedo(ship) : tryFire(ship);
     };
 
     /** Avance missiles et torpilles ; détonation au contact, sur une île ou en fin de course. */
     function updateProjectiles(dt) {
       for (let i = w.proj.length - 1; i >= 0; i--) {
-        const p = w.proj[i], torp = p.k === "t" || p.k === "u", missile = !torp, guided = p.k === "g" || p.k === "u", GP = p.k === "u" ? C.GUIDED_TORP : C.GUIDED;
+        const p = w.proj[i], torp = p.k === "t" || p.k === "u" || p.k === "a", missile = !torp, guided = p.k === "g" || p.k === "u", GP = p.k === "u" ? C.GUIDED_TORP : C.GUIDED;
         if (guided) { // le pilote dirige : le missile tourne vers son curseur (tout droit si le pilote est coulé ou ne vise plus)
           const owner = w.ships[p.owner], aim = owner.alive ? owner.input.aim : null;
           if (aim) p.h += U.clamp(U.wrap(Math.atan2(aim.y - p.y, aim.x - p.x) - p.h), -GP.turnRate * dt, GP.turnRate * dt);
+          p.vx = Math.cos(p.h) * p.speed; p.vy = Math.sin(p.h) * p.speed;
+        } else if (p.k === "a") { // anti-sous-marin : accroche et poursuit le sous-marin ennemi le plus proche, sinon va droit
+          const tg = aswTarget(p);
+          if (tg) { p.lockId = tg.id; p.h += U.clamp(U.wrap(Math.atan2(tg.y - p.y, tg.x - p.x) - p.h), -C.ASW.turnRate * dt, C.ASW.turnRate * dt); } else p.lockId = null;
           p.vx = Math.cos(p.h) * p.speed; p.vy = Math.sin(p.h) * p.speed;
         } else if (missile) {
           const tgt = p.target != null ? w.ships[p.target] : null;
@@ -236,7 +265,8 @@
         if (!boom) for (const s of w.ships) {
           if (!s.alive || s.id === p.owner || ally(s, w.ships[p.owner])) continue; // ni soi-même (la zone, si) ni un allié
           if (missile && !S.isSurfaced(s)) continue;
-          if (S.hullContains(s, p.x, p.y, p.k === "g" ? 32 : p.k === "u" ? 26 : missile ? 22 : 6)) { boom = true; break; } // (pas de 30 u à 900 u/s : marge pour ne pas traverser une coque)
+          if (p.k === "a" && !s.cfg.canDive) continue; // ne touche que les sous-marins
+          if (S.hullContains(s, p.x, p.y, p.k === "g" ? 32 : p.k === "u" ? 26 : p.k === "a" ? 24 : missile ? 22 : 6)) { boom = true; break; } // (pas de 30 u à 900 u/s : marge pour ne pas traverser une coque)
         }
         if (boom) { explode(p); w.proj.splice(i, 1); }
         else if (w.t - p.t0 >= p.life) { if (missile) explode(p); w.proj.splice(i, 1); } // la torpille finit sa course sans exploser
@@ -280,8 +310,20 @@
 
     // ----- radar -----
     /** Portée à laquelle `ship` détecte `other` (la furtivité réduit la portée). */
-    const radarRange = (ship, other) => ship.cfg.radar * other.cfg.stealthRadar;
-    const visualRange = (other) => C.VISUAL_RANGE * other.cfg.stealthVisual;
+    const envOf = (ship) => S.envAt(w.weather, ship.x, ship.y, w.t);
+    /** Multiplicateurs météo entre un observateur et sa cible : la plus mauvaise des deux positions compte. */
+    function wxMul(ship, other) {
+      if (!w.weather.length) return { vis: 1, radar: 1, sonar: 1 };
+      const a = envOf(ship), b = other ? envOf(other) : a;
+      const fog = Math.max(a.fog, b.fog), storm = Math.max(a.storm, b.storm), W = C.WEATHER;
+      return {
+        vis: (1 - W.fogVisual * fog) * (1 - 0.3 * storm),
+        radar: 1 - W.stormSensor * storm,
+        sonar: (1 - W.stormSensor * storm) * (1 - W.fogSensor * fog),
+      };
+    }
+    const radarRange = (ship, other) => ship.cfg.radar * other.cfg.stealthRadar * wxMul(ship, other).radar;
+    const visualRange = (other, ship) => C.VISUAL_RANGE * other.cfg.stealthVisual * (ship ? wxMul(ship, other).vis : 1);
 
     /**
      * Balayage : le faisceau tourne ; chaque cible dans sa portée est « pingée » à
@@ -299,7 +341,7 @@
         const d = U.dist(ship.x, ship.y, o.x, o.y);
         // Radar : coupé en plongée, aveugle aux navires plongés. Sonar : voit tout le monde, moins loin.
         const radarOk = !S.isHidden(ship) && !S.isHidden(o);
-        if (d > Math.max(radarOk ? radarRange(ship, o) : 0, ship.cfg.sonar * o.cfg.stealthRadar)) continue;
+        if (d > Math.max(radarOk ? radarRange(ship, o) : 0, ship.cfg.sonar * o.cfg.stealthRadar * wxMul(ship, o).sonar)) continue;
         // Secteur balayé pendant ce pas, semi-ouvert (prev, a] : une cible exactement sur
         // la limite n'est comptée qu'une fois.
         const offset = positiveAngle(Math.atan2(o.y - ship.y, o.x - ship.x) - prev);
@@ -320,7 +362,7 @@
         if (o === ship || !o.alive || ally(ship, o)) continue;
         const d = U.dist(ship.x, ship.y, o.x, o.y), hidden = S.isHidden(o);
         if (ship.cfg.carrier && !hidden) { visible.push(o); continue; } // porte-avions : ses avions et satellites voient toute la carte (pas les plongés)
-        if (d <= (hidden ? C.SUB_VISUAL : visualRange(o)) || (!hidden && o.revealUntil > w.t && d <= C.REVEAL_RANGE))
+        if (d <= (hidden ? C.SUB_VISUAL * wxMul(ship, o).vis : visualRange(o, ship)) || (!hidden && o.revealUntil > w.t && d <= C.REVEAL_RANGE))
           if (!blocked(ship, o)) visible.push(o);
       }
       for (const c of ship.radar.contacts.values()) contacts.push({ ...c, age: w.t - c.t });
@@ -395,21 +437,61 @@
     /** Coque à 100 % après avoir été touchée : munitions spéciales (missiles, torpilles, frappes, téléguidés) au maximum. */
     function resupply(s) {
       s.hurt = false;
-      const full = [s.cfg.carrier ? s.cfg.strikes : s.cfg.missiles, s.cfg.torpedoes, s.cfg.guided];
+      const full = [s.cfg.carrier ? s.cfg.strikes : s.cfg.missiles, s.cfg.torpedoes, s.cfg.guided, s.cfg.asw];
       if (s.ammo.every((n, i) => n >= full[i])) return;
       s.ammo = full.slice();
       emit({ type: "resupply", seat: s.id });
+    }
+
+    // ----- météo : brouillards et tempêtes qui dérivent -----
+    function updateWeather() {
+      const W = C.WEATHER;
+      w.weather = w.weather.filter((e) => w.t - e.t0 < e.life);
+      if (!w.weatherOn || w.t < w.nextWeatherAt) return;
+      w.nextWeatherAt = w.t + W.every + (wrand() * 2 - 1) * W.jitter;
+      if (w.weather.length >= W.max) return;
+      const storm = wrand() < 0.45, rr = storm ? W.stormR : W.fogR;
+      const r = rr[0] + wrand() * (rr[1] - rr[0]);
+      const a = wrand() * U.TAU, sp = W.drift[0] + wrand() * (W.drift[1] - W.drift[0]);
+      const e = {
+        id: w.nextWeatherId++, k: storm ? "storm" : "fog", r: Math.round(r),
+        x: Math.round(600 + wrand() * (w.size - 1200)), y: Math.round(600 + wrand() * (w.size - 1200)),
+        vx: Math.round(Math.cos(a) * sp * 10) / 10, vy: Math.round(Math.sin(a) * sp * 10) / 10,
+        t0: Math.round(w.t * 100) / 100, life: Math.round(W.life[0] + wrand() * (W.life[1] - W.life[0])),
+        wind: Math.round(wrand() * U.TAU * 100) / 100,
+      };
+      w.weather.push(e);
+      emit({ type: "weather", k: e.k, x: e.x, y: e.y });
+    }
+
+    /** Choc contre une île : dégâts selon la vitesse d'impact (hôte seul), sans crédit de victoire. */
+    function crashDamage(s) {
+      const K = C.CRASH, v = s.impact || 0;
+      if (v <= K.threshold || s.shieldUntil > w.t || w.t - (s.crashAt ?? -9) < K.cooldown) return;
+      s.crashAt = w.t;
+      const d = Math.round((v - K.threshold) * K.factor);
+      s.hp -= d; s.dmgAt = w.t;
+      emit({ type: "crash", seat: s.id, x: s.x, y: s.y, v: Math.round(v), dmg: d });
+      if (s.hp <= 0) {
+        s.hp = 0; s.alive = false;
+        const lh = s.lastHit && w.t - s.lastHit.t < 10 ? w.ships[s.lastHit.by] : null; // achevé par un ennemi récent : il garde le crédit
+        if (lh && lh !== s) lh.kills++;
+        emit({ type: "sink", seat: s.id, by: lh ? lh.id : s.id, x: s.x, y: s.y, h: s.h });
+      }
     }
 
     // ----- pas de simulation -----
     function step(dt = DT) {
       if (w.over) return;
       w.t += dt;
+      updateWeather();
       for (const s of w.ships) {
         if (!s.alive) continue;
-        S.stepShip(s, s.input, dt, w);
+        S.stepShip(s, s.input, dt, w, { list: w.weather, t: w.t });
+        crashDamage(s);
+        if (!s.alive) continue;
         S.stepTurrets(s, s.input.aim, dt);
-        for (let j = 0; j < 3; j++) s.wrel[j] = Math.max(0, s.wrel[j] - dt);
+        for (let j = 0; j < 4; j++) s.wrel[j] = Math.max(0, s.wrel[j] - dt);
         if (s.input.fire) fireSelected(s);
       }
       shipCollisions();
@@ -421,7 +503,7 @@
         if (s.alive && s.hp < s.cfg.hp) s.hurt = true;
         if (!s.alive || s.hp >= s.cfg.hp || w.t - s.dmgAt < C.REGEN_DELAY) continue;
         s.regen = sheltered(s) ? 2 : 1;
-        s.hp = Math.min(s.cfg.hp, s.hp + s.cfg.hp * (s.regen === 2 ? C.REGEN_COVER : C.REGEN) * dt);
+        s.hp = Math.min(s.cfg.hp, s.hp + s.cfg.hp * (s.regen === 2 ? C.REGEN_COVER : C.REGEN) * (S.isHidden(s) ? C.SUB_REGEN_MUL : 1) * dt); // en plongée : réparation bien plus lente
         if (s.hp >= s.cfg.hp && s.hurt) resupply(s); // coque entièrement réparée : les soutes sont remplies
       }
       for (let i = w.shells.length - 1; i >= 0; i--)
@@ -471,8 +553,8 @@
           ...(c.lock >= 2 ? { vx: round(c.vx), vy: round(c.vy), cls: w.ships[c.id].clsId } : {}),
         })) },
         proj: w.proj.filter((p) => p.owner === seat || U.dist(me.x, me.y, p.x, p.y) < 1400)
-          .map((p) => ({ id: p.id, k: p.k, own: p.owner === seat, x: round(p.x), y: round(p.y), vx: round(p.vx), vy: round(p.vy), h: Math.round(p.h * 100) / 100 })),
-        events,
+          .map((p) => ({ id: p.id, k: p.k, own: p.owner === seat, x: round(p.x), y: round(p.y), vx: round(p.vx), vy: round(p.vy), h: Math.round(p.h * 100) / 100, lk: p.lockId != null ? 1 : 0 })),
+        events, weather: w.weather,
         board: w.ships.map((s) => ({ name: s.name, cls: s.clsId, alive: s.alive, hp: Math.round(s.hp), kills: s.kills, deaths: s.deaths, team: s.team })),
         winner: w.winner, winnerTeam: w.winnerTeam, over: w.over, timeLeft: Math.round(w.timeLeft), dm: w.dm,
       };

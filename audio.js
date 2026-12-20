@@ -114,6 +114,15 @@ const Sound = (() => {
             tone({ f0: 55, f1: 22, dur: 1.3, gain: 1 }, sp);
             noise({ dur: 0.7, f0: 1600, f1: 500, type: "bandpass", q: 1, gain: 0.35, t0: 0.15 }, sp); // colonne d'eau
         },
+        /** Choc de la coque contre la roche : craquement grave + métal tordu. */
+        crash(x, y, own = false) {
+            const sp = spatial(x, y, own ? 1 : 0.85);
+            noise({ dur: 0.8, f0: 900, f1: 90, gain: 0.9 }, sp);
+            tone({ type: "sawtooth", f0: 120, f1: 40, dur: 0.5, gain: 0.45 }, sp);
+            if (own) tone({ type: "square", f0: 420, f1: 160, dur: 0.3, gain: 0.2 }, UI);
+        },
+        /** Tonnerre lointain pendant une tempête. */
+        thunder() { noise({ dur: 2.6, f0: 500, f1: 40, gain: 0.7 }, UI); tone({ f0: 48, f1: 24, dur: 2.2, gain: 0.6 }, UI); },
         missileLaunch(x, y) { noise({ dur: 1.2, f0: 400, f1: 3200, type: "bandpass", q: 0.8, gain: 0.55 }, spatial(x, y)); },
         torpedoLaunch(x, y) {
             const sp = spatial(x, y);

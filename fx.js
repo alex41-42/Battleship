@@ -99,6 +99,12 @@ const FX = (() => {
             if (e.seat === ctxInfo.me) cam.shake = Math.max(cam.shake, 10 + e.dmg * 0.1);
         } else if (e.type === "resupply") { // coque réparée : soutes pleines
             if (e.seat === ctxInfo.me) { notify("Coque réparée : munitions réapprovisionnées"); Sound.select(); }
+        } else if (e.type === "weather") {
+            notify(e.k === "storm" ? "Une tempête se forme à proximité" : "Un banc de brouillard se forme à proximité");
+        } else if (e.type === "crash") { // choc contre une île
+            dust(e.x, e.y); explosion(e.x, e.y, 0.5 + Math.min(1, e.dmg / 120));
+            Sound.crash(e.x, e.y, e.seat === ctxInfo.me);
+            if (e.seat === ctxInfo.me) cam.shake = Math.max(cam.shake, 12 + e.dmg * 0.15);
         } else if (e.type === "spawn") { // réapparition : onde bleutée
             rings.push({ x: e.x, y: e.y, age: 0, life: 1.2, r0: 10, r1: 120, col: [150, 230, 255], add: true });
             Sound.select();
@@ -170,7 +176,7 @@ const FX = (() => {
     /** Dessous : écume, gerbes, épaves (avant les navires). */
     function drawLow(g) {
         for (const z of zones) { // la zone de dégâts, visible un instant : noyau plein puis bord
-            const t = z.age / z.life, col = z.k === "t" || z.k === "u" ? "120,220,255" : "255,150,70";
+            const t = z.age / z.life, col = z.k === "t" || z.k === "u" || z.k === "a" ? "120,220,255" : "255,150,70";
             const gr = g.createRadialGradient(z.x, z.y, z.r * Cfg.FULL_FRAC, z.x, z.y, z.r);
             gr.addColorStop(0, `rgba(${col},${0.35 * (1 - t)})`); gr.addColorStop(1, `rgba(${col},${0.05 * (1 - t)})`);
             g.fillStyle = gr; g.beginPath(); g.arc(z.x, z.y, z.r, 0, 6.3); g.fill();
@@ -245,6 +251,7 @@ const FX = (() => {
     /** Traînées : bulles pour les torpilles, flamme et fumée pour les missiles (une bouffée par image). */
     function trail(p, dt) {
         if (p.k === "t") add({ x: p.x, y: p.y, r: 2, grow: 3, life: 2.4, a0: 0.5, col: [235, 248, 255] });
+        else if (p.k === "a") add({ x: p.x - Math.cos(p.h) * 8, y: p.y - Math.sin(p.h) * 8, r: 2.2, grow: 3.5, life: 1.6, a0: 0.5, col: [200, 255, 215] });
         else if (p.k === "u") for (let i = 0; i < 2; i++) add({ x: p.x - Math.cos(p.h) * i * 12, y: p.y - Math.sin(p.h) * i * 12, r: 2.5, grow: 4, life: 1.8, a0: 0.55, col: [200, 245, 255] }); // torpille téléguidée : sillage de bulles dense
         else if (p.k === "g") { // téléguidé : sillage blanc-bleu très long (il va à 900 u/s : une bouffée tous les ~15 u)
             for (let i = 0; i < 2; i++) add({ x: p.x - Math.cos(p.h) * (6 + i * 14), y: p.y - Math.sin(p.h) * (6 + i * 14), r: 3, grow: 6, life: 1.2, a0: 0.45, col: [220, 235, 255], drag: 0.6 });
@@ -258,9 +265,10 @@ const FX = (() => {
     /** Corps des projectiles : torpilles sous les navires (low = true), missiles au-dessus. */
     function drawProj(g, list, low) {
         for (const p of list) {
-            if ((p.k === "t" || p.k === "u") !== low) continue; // torpilles sous les navires
+            if ((p.k === "t" || p.k === "u" || p.k === "a") !== low) continue; // torpilles sous les navires
             g.save(); g.translate(p.x, p.y); g.rotate(p.h);
             if (p.k === "u") { g.fillStyle = p.own ? "#c9f3ff" : "#ff8a7a"; g.fillRect(-14, -2.6, 28, 5.2); g.fillStyle = "#1f6f94"; g.fillRect(6, -2.6, 8, 5.2); g.fillStyle = "#2c333a"; g.fillRect(-15, -4, 4, 8); }
+            else if (p.k === "a") { g.fillStyle = p.own ? "#d6ffd9" : "#ff8a7a"; g.fillRect(-12, -2.4, 24, 4.8); g.fillStyle = p.lk ? "#ffd75a" : "#2f8f4a"; g.fillRect(5, -2.4, 7, 4.8); g.fillStyle = "#2c333a"; g.fillRect(-13, -4, 3, 8); }
             else if (p.k === "t") { g.fillStyle = p.own ? "#e9f4ff" : "#ff8a7a"; g.fillRect(-9, -2.2, 18, 4.4); g.fillStyle = "#2c333a"; g.fillRect(5, -2.2, 4, 4.4); }
             else if (p.k === "g") { g.fillStyle = "#ffffff"; g.fillRect(-12, -2, 26, 4); g.fillStyle = p.own ? "#46c8ff" : "#ff5a4a"; g.fillRect(6, -2, 7, 4); g.fillStyle = "#9fb2c4"; g.fillRect(-13, -5, 5, 10); }
             else { g.fillStyle = "#f3f3f3"; g.fillRect(-9, -2.4, 18, 4.8); g.fillStyle = p.own ? "#5bb0ff" : "#ff5a4a"; g.fillRect(4, -2.4, 5, 4.8); g.fillStyle = "#aaa"; g.fillRect(-10, -4, 4, 8); }

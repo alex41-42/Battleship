@@ -43,7 +43,7 @@
     /** Valide ce qui vient du réseau : un invité ne doit pouvoir envoyer que des ordres de pilotage. */
     function sanitizeInput(m) {
       const out = { u: m.u === true, d: m.d === true, l: m.l === true, r: m.r === true, fire: m.fire === true, aim: null,
-        wpn: m.wpn === 1 || m.wpn === 2 || m.wpn === 3 ? m.wpn : 0, dive: m.dive === true };
+        wpn: m.wpn === 1 || m.wpn === 2 || m.wpn === 3 || m.wpn === 4 ? m.wpn : 0, dive: m.dive === true };
       if (m.aim && Number.isFinite(m.aim.x) && Number.isFinite(m.aim.y))
         out.aim = { x: U.clamp(m.aim.x, -500, world.size + 500), y: U.clamp(m.aim.y, -500, world.size + 500) };
       return out;

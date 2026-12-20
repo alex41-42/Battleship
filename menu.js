@@ -20,7 +20,7 @@ function drawMenu(selectedOption = 0, options = ["Play", "How to play", "Credits
     const logoBottom = drawLogo(SCREEN_HEIGHT * 0.04, SCREEN_HEIGHT * 0.26);
     const titleY = logoBottom + 44;
     drawText(ctx, "Naval Combat", SCREEN_WIDTH * 0.5, titleY, 40, ThemeColors["title"], 1, true);
-    drawText(ctx, "Combat naval en temps réel · 6 navires · 7 classes · 4 modes", SCREEN_WIDTH * 0.5, titleY + 28, 16, ThemeColors["text"], 1, true);
+    drawText(ctx, "Combat naval en temps réel · 6 navires · 7 classes · 4 modes · météo", SCREEN_WIDTH * 0.5, titleY + 28, 16, ThemeColors["text"], 1, true);
 
     const gap = 48;
     const yStart = titleY + 80;
@@ -58,6 +58,17 @@ const HELP_PAGES = [
         "Sous-marin : X plonge. Plongé, il est invisible au radar, hors de portée des obus et missiles ; son radar est coupé (sonar court) et il ne tire que des torpilles. Torpille guidée (touche 4, 700 u/s, 1 à 2 par navire) : elle suit ton curseur et touche même les navires plongés ; le sous-marin peut la tirer EN PLONGÉE.",
         "Porte-avions : lent et fragile de près, mais il voit TOUTE la carte (sauf les plongés). Touche 2 ou clic sur la mini-carte : frappe aérienne n'importe où, impact 5 s après l'alerte (les cibles peuvent fuir). Touche 3 : missile téléguidé ultra rapide (900 u/s) qui suit ton curseur. Dézoome pour voir toute la carte.",
         "Téléguidés : la caméra suit le missile ou la torpille pendant son vol ; si le pilote est coulé, ils filent droit. Les dégâts du porte-avions sont modérés : frappe 130, missile 100.",
+    ] },
+    { title: "Anti-sous-marin", lines: [
+        "Touche 5 (slot « Anti-sm ») : torpille anti-sous-marine. Tire-la dans la direction voulue : dès qu'un sous-marin ennemi (plongé ou non) passe à moins de 1500 u, elle s'y accroche et le poursuit toute seule. Elle ignore les navires de surface et les alliés.",
+        "Stock : 3 pour le destroyer, 1 pour toutes les autres classes (recharge 7 s, dégâts 170, rayon 110, portée 2400). Le brouillard et la tempête réduisent sa portée d'accrochage. Réapprovisionnée avec le reste quand la coque est réparée à 100 %.",
+        "Sous-marins : plongé, la réparation de coque est environ 3 fois plus lente (x0,35) ; remonte en surface pour te soigner vite.",
+    ] },
+    { title: "Météo et collisions", lines: [
+        "Événements météo : toutes les ~30 s un brouillard ou une tempête se forme quelque part et dérive lentement (70 à 110 s). Ils apparaissent sur la mini-carte du porte-avions.",
+        "Brouillard : la vue directe et le sonar sont réduits (jusqu'à -65 % / -50 %) pour qui est dedans, ou pour une cible qui s'y cache. Le radar n'est pas touché.",
+        "Tempête : radar et sonar brouillés (-55 %), navire ralenti (-20 %), moins maniable, drossé par le vent et qui embarde ; tirs d'obus bien moins précis. Le porte-avions garde sa vision globale.",
+        "Collision avec une île : dégâts = (vitesse d'impact - 6) x 3,5, soit ~85 PV à 30 u/s et ~140 à pleine vitesse ; le choc ralentit et repousse le navire. Pas de dégâts à petite vitesse, ni sous bouclier de réapparition, ni contre le bord de la carte. Un navire peut couler en s'écrasant.",
     ] },
     { title: "Modes de jeu et réseau", lines: [
         "L'hôte choisit le mode avec le bouton « Mode » du salon (6 sièges, les libres sont pris par des bots).",

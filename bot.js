@@ -41,10 +41,10 @@
   /** Cibles possibles : navires visibles (position exacte) ou échos radar (position estimée). */
   function candidates(w, ship) {
     const { visible, contacts } = w.perceive(ship);
-    const out = visible.filter((o) => o.team !== ship.team).map((o) => ({ id: o.id, x: o.x, y: o.y, vx: o.vx, vy: o.vy, exact: true, lock: 3, hidden: BN.Ship.isHidden(o), d: 0 }));
+    const out = visible.filter((o) => o.team !== ship.team).map((o) => ({ id: o.id, x: o.x, y: o.y, vx: o.vx, vy: o.vy, exact: true, lock: 3, hidden: BN.Ship.isHidden(o), cls: o.clsId, d: 0 }));
     for (const c of contacts) {
       if (out.some((o) => o.id === c.id)) continue;
-      out.push({ id: c.id, x: c.x + (c.lock >= 2 ? c.vx * c.age : 0), y: c.y + (c.lock >= 2 ? c.vy * c.age : 0), vx: c.vx, vy: c.vy, exact: false, lock: c.lock });
+      out.push({ id: c.id, x: c.x + (c.lock >= 2 ? c.vx * c.age : 0), y: c.y + (c.lock >= 2 ? c.vy * c.age : 0), vx: c.vx, vy: c.vy, exact: false, lock: c.lock, cls: c.lock >= 2 ? w.ships[c.id].clsId : null });
     }
     return out;
   }
@@ -160,7 +160,10 @@
         fire = true;
       } else aim = { x: target.x, y: target.y }; // les tourelles suivent même hors de portée
       // Munitions spéciales, comptées : on ne les gaspille pas (délai aléatoire entre deux tirs).
-      if (known && ship.ammo[1] > 0 && ship.wrel[1] <= 0 && now >= mem.nextTorp && d > 350 && d < T.range * 0.7) {
+      const sm = cands.filter((t) => t.cls === "sousmarin" && U.dist(ship.x, ship.y, t.x, t.y) < C.ASW.lock * 0.85).sort((a, b) => U.dist(ship.x, ship.y, a.x, a.y) - U.dist(ship.x, ship.y, b.x, b.y))[0];
+      if (sm && ship.ammo[3] > 0 && ship.wrel[3] <= 0 && now >= (mem.nextAsw || 0)) { // sous-marin repéré à portée : torpille anti-sous-marine
+        aim = { x: sm.x, y: sm.y }; wpn = 4; fire = true; mem.nextAsw = now + 6 + mem.rand() * 4;
+      } else if (known && ship.ammo[1] > 0 && ship.wrel[1] <= 0 && now >= mem.nextTorp && d > 350 && d < T.range * 0.7) {
         const p = leadPoint(ship, target, T.speed, mem);
         aim = { x: p.x, y: p.y }; wpn = 2; fire = true; mem.nextTorp = now + 6 + mem.rand() * 6;
       } else if (!c.carrier && ship.ammo[2] > 0 && ship.wrel[2] <= 0 && now >= mem.nextGuided && known && d > 450 && d < C.GUIDED_TORP.range * 0.8) {
