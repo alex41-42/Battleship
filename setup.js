@@ -39,7 +39,7 @@ function drawSetup() {
             yy += 18;
         }
         drawText(ctx, `${c.turrets.length} tourelle(s) · ${c.dmg} dégâts · recharge ${c.reload}s`, fx, yy + 14, 12, ThemeColors.text);
-        drawText(ctx, c.carrier ? `${c.strikes} frappes aériennes · ${c.guided} téléguidés · vision de toute la carte` : `${c.missiles} missiles · ${c.torpedoes} salve(s) de torpilles${c.guided ? " · " + c.guided + (c.canDive ? " torpilles guidées" : " téléguidés") : ""} · sonar ${c.sonar} u${c.canDive ? " · plonge" : ""}`, fx, yy + 32, 12, [255, 215, 90]);
+        drawText(ctx, c.carrier ? `${c.strikes} frappes aériennes · ${c.guided} téléguidés · vision de toute la carte` : `${c.missiles} missiles · ${c.torpedoes} salve(s) de torpilles${c.guided ? " · " + c.guided + (c.carrier ? " téléguidés" : " torpilles guidées") : ""} · sonar ${c.sonar} u${c.canDive ? " · plonge" : ""}`, fx, yy + 32, 12, [255, 215, 90]);
     }
     // --- joueurs + actions
     const px = Math.max(fx + fw + 24, SCREEN_WIDTH - 260), pw = SCREEN_WIDTH - px - pad;

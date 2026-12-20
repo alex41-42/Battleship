@@ -163,8 +163,8 @@
       if (known && ship.ammo[1] > 0 && ship.wrel[1] <= 0 && now >= mem.nextTorp && d > 350 && d < T.range * 0.7) {
         const p = leadPoint(ship, target, T.speed, mem);
         aim = { x: p.x, y: p.y }; wpn = 2; fire = true; mem.nextTorp = now + 6 + mem.rand() * 6;
-      } else if (!c.carrier && ship.ammo[2] > 0 && ship.wrel[2] <= 0 && now >= mem.nextGuided && known && d > 450 && d < (c.canDive ? C.GUIDED_TORP : C.GUIDED).range * 0.8) {
-        const p = leadPoint(ship, target, (c.canDive ? C.GUIDED_TORP : C.GUIDED).speed, mem); // sous-marin : torpille téléguidée, tirable plongé et sur un plongé // téléguidé : ensuite `aim` suit la cible à chaque décision
+      } else if (!c.carrier && ship.ammo[2] > 0 && ship.wrel[2] <= 0 && now >= mem.nextGuided && known && d > 450 && d < C.GUIDED_TORP.range * 0.8) {
+        const p = leadPoint(ship, target, C.GUIDED_TORP.speed, mem); // torpille téléguidée (tous sauf le porte-avions) : tirable plongé, touche même un plongé // téléguidé : ensuite `aim` suit la cible à chaque décision
         aim = { x: p.x, y: p.y }; wpn = 3; fire = true; mem.nextGuided = now + 8 + mem.rand() * 6;
       } else if (surfaced && ship.ammo[0] > 0 && ship.wrel[0] <= 0 && now >= mem.nextMis && d > 250 && d < M.range * 0.9
         && ((target.exact && !target.hidden) || (target.lock >= 2 && d > 1000))) {

@@ -200,8 +200,8 @@
 
     // ----- missile téléguidé : très rapide, dirigé en vol vers le point visé par son pilote -----
     function fireGuided(ship) {
-      const sub = ship.cfg.canDive, G = sub ? C.GUIDED_TORP : C.GUIDED, aim = ship.input.aim; // sous-marin : torpille téléguidée (tirable plongé) ; porte-avions : missile
-      if (!aim || ship.ammo[2] <= 0 || ship.wrel[2] > 0 || S.isHidden(ship) && !sub) return;
+      const sub = !ship.cfg.carrier, G = sub ? C.GUIDED_TORP : C.GUIDED, aim = ship.input.aim; // tous les navires : torpille téléguidée (tirable plongé pour le sous-marin) ; porte-avions : missile
+      if (!aim || ship.ammo[2] <= 0 || ship.wrel[2] > 0) return;
       const h = Math.atan2(aim.y - ship.y, aim.x - ship.x);
       w.proj.push({ id: w.nextProj++, k: sub ? "u" : "g", owner: ship.id, x: ship.x + Math.cos(h) * (ship.cfg.length / 2 + 10), y: ship.y + Math.sin(h) * (ship.cfg.length / 2 + 10), h,
         speed: G.speed, vx: Math.cos(h) * G.speed, vy: Math.sin(h) * G.speed, t0: w.t, life: G.range / G.speed, dmg: G.dmg, radius: G.radius });

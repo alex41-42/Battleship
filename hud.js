@@ -130,7 +130,7 @@ const HUD = (() => {
             1: me.cfg.carrier ? { label: "Frappe", n: me.ammo[0], ready: me.ammo[0] > 0, rel: me.wrel[0] / Cfg.STRIKE.reload }
                 : { label: "Missiles", n: me.ammo[0], ready: me.depth <= Cfg.SHALLOW && me.ammo[0] > 0, rel: me.wrel[0] / Cfg.MISSILE.reload },
             2: { label: "Torpilles", n: me.ammo[1], ready: me.ammo[1] > 0, rel: me.wrel[1] / Cfg.TORPEDO.reload },
-            3: me.cfg.canDive ? { label: "Torp.guidée", n: me.ammo[2], ready: me.ammo[2] > 0, rel: me.wrel[2] / Cfg.GUIDED_TORP.reload } : { label: "Guidé", n: me.ammo[2], ready: me.ammo[2] > 0, rel: me.wrel[2] / Cfg.GUIDED.reload },
+            3: !me.cfg.carrier ? { label: "Torp.guidée", n: me.ammo[2], ready: me.ammo[2] > 0, rel: me.wrel[2] / Cfg.GUIDED_TORP.reload } : { label: "Guidé", n: me.ammo[2], ready: me.ammo[2] > 0, rel: me.wrel[2] / Cfg.GUIDED.reload },
         };
         const ids = slotIds(me.cfg), n = ids.length, w2 = Math.min(120, (SCREEN_WIDTH - 340) / n), xs = SCREEN_WIDTH / 2 - (w2 * n + 4 * (n - 1)) / 2;
         ids.forEach((id, i) => {
@@ -193,10 +193,10 @@ const HUD = (() => {
         ctx.moveTo(mouseX, mouseY + 6); ctx.lineTo(mouseX, mouseY + 20); ctx.stroke();
         const wpn = BATTLE.wpn;
         if (wpn === 3) { // missile téléguidé : il tourne vers ton curseur ; zone d'explosion autour du curseur
-            const GW = me.cfg.canDive ? Cfg.GUIDED_TORP : Cfg.GUIDED, rr = Math.max(GW.radius * cam.zoom, 6);
+            const GW = me.cfg.carrier ? Cfg.GUIDED : Cfg.GUIDED_TORP, rr = Math.max(GW.radius * cam.zoom, 6);
             ctx.strokeStyle = "rgba(120,210,255,0.9)"; ctx.fillStyle = "rgba(120,210,255,0.12)"; ctx.setLineDash([5, 5]); ctx.lineWidth = 2;
             ctx.beginPath(); ctx.arc(mouseX, mouseY, rr, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-            drawText(ctx, V.proj.list.some((p) => p.own && (p.k === "g" || p.k === "u")) ? "TÉLÉGUIDÉ · dirige-le avec le curseur" : `${me.cfg.canDive ? "torpille" : "missile"} téléguidé${me.cfg.canDive ? " (tirable en plongée)" : ""} · ${GW.speed} u/s`, Math.min(mouseX + 22, SCREEN_WIDTH - 300), mouseY + 36, 11, [160, 225, 255]);
+            drawText(ctx, V.proj.list.some((p) => p.own && (p.k === "g" || p.k === "u")) ? "TÉLÉGUIDÉ · dirige-le avec le curseur" : `${me.cfg.carrier ? "missile" : "torpille"} téléguidé${me.cfg.canDive ? " (tirable en plongée)" : ""} · ${GW.speed} u/s`, Math.min(mouseX + 22, SCREEN_WIDTH - 300), mouseY + 36, 11, [160, 225, 255]);
             return;
         }
         if (me.cfg.carrier && wpn === 1) { // frappe aérienne : zone au sol, aucune limite de portée

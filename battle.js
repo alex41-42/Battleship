@@ -132,7 +132,7 @@ function drawRespawnPanel(me) {
         if (button(Cfg.CLASSES[id].label, bx, by, bw, bh, { active: id === cur })) { BATTLE.pick = id; clientSend({ type: "respawn", cls: id }); }
     });
     const c = Cfg.CLASSES[cur];
-    drawText(ctx, c.carrier ? `${c.strikes} frappes aériennes · ${c.guided} téléguidés · voit toute la carte` : `${c.missiles} missiles · ${c.torpedoes} salves de torpilles${c.guided ? " · " + c.guided + (c.canDive ? " torpilles guidées" : " téléguidés") : ""}${c.canDive ? " · plonge" : ""}`, SCREEN_WIDTH / 2, y0 + H - 12, 12, ThemeColors.text, 1, true);
+    drawText(ctx, c.carrier ? `${c.strikes} frappes aériennes · ${c.guided} téléguidés · voit toute la carte` : `${c.missiles} missiles · ${c.torpedoes} salves de torpilles${c.guided ? " · " + c.guided + (c.carrier ? " téléguidés" : " torpilles guidées") : ""}${c.canDive ? " · plonge" : ""}`, SCREEN_WIDTH / 2, y0 + H - 12, 12, ThemeColors.text, 1, true);
     HUD.block(x0, y0, w, H);
 }
 

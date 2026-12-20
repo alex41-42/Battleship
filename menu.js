@@ -46,7 +46,7 @@ const HELP_PAGES = [
     { title: "Pilotage et vue", lines: [
         "Pilote : Z/W (ou ↑) accélère, S (ou ↓) ralentit puis recule, Q/A et D (ou ← →) tournent la barre. Le navire a de l'inertie : il glisse, freine et tourne progressivement.",
         "Tir : la souris oriente les tourelles (vitesse limitée), clic gauche ou Espace pour tirer. Un obus met du temps à arriver : vise EN AVANCE d'une cible qui bouge (le viseur donne distance et temps de vol).",
-        "Armes : touches 1 / 2 / 3 / 4 (ou E pour changer) ou boutons en bas. 1 canons (illimités) · 2 missiles (frappe aérienne pour le porte-avions) · 3 torpilles (missile téléguidé pour le porte-avions) · 4 torpille guidée (sous-marin). X plonge (sous-marin). Molette : zoom. M : son.",
+        "Armes : touches 1 / 2 / 3 / 4 (ou E pour changer) ou boutons en bas. 1 canons (illimités) · 2 missiles (frappe aérienne pour le porte-avions) · 3 torpilles (missile téléguidé pour le porte-avions) · 4 torpille guidée (tous les navires sauf le porte-avions). X plonge (sous-marin). Molette : zoom. M : son.",
         "Radar (bas gauche) : un tour toutes les 3,5 s. Un ennemi n'apparaît que quand le faisceau le croise : écho « ? », puis classe et vitesse, puis position fiable ; l'écho s'estompe entre deux passages.",
         "Vue directe : ~900 u autour de toi. Un navire qui tire se trahit de loin pendant quelques secondes.",
         "Îles : elles arrêtent la vue, le radar, le sonar et les obus : cache-toi derrière ! Après 6 s sans dégâts la coque se répare ; à l'abri d'une île (aucun ennemi en ligne de vue) c'est environ 4× plus rapide.",
@@ -55,9 +55,9 @@ const HELP_PAGES = [
     { title: "Armes et navires", lines: [
         "Missiles et torpilles sont en nombre LIMITÉ et font des dégâts de ZONE (le viseur montre le cercle touché ; le tireur peut s'y blesser). Le missile se guide sur un écho identifié ; la torpille (salve de 3, lente, droite) touche aussi les plongés et s'arrête sur les îles.",
         "Classes : Destroyer (rapide, fragile) · Croiseur (équilibré) · Cuirassé (lent, résistant, gros canons) · Éclaireur (radar très long) · Furtif (repéré tard) · Sous-marin · Porte-avions.",
-        "Sous-marin : X plonge. Plongé, il est invisible au radar, hors de portée des obus et missiles ; son radar est coupé (sonar court) et il ne tire que des torpilles. Sa torpille guidée (touche 4, 700 u/s) se tire EN PLONGÉE, touche même les navires plongés et suit ton curseur.",
+        "Sous-marin : X plonge. Plongé, il est invisible au radar, hors de portée des obus et missiles ; son radar est coupé (sonar court) et il ne tire que des torpilles. Torpille guidée (touche 4, 700 u/s, 1 à 2 par navire) : elle suit ton curseur et touche même les navires plongés ; le sous-marin peut la tirer EN PLONGÉE.",
         "Porte-avions : lent et fragile de près, mais il voit TOUTE la carte (sauf les plongés). Touche 2 ou clic sur la mini-carte : frappe aérienne n'importe où, impact 5 s après l'alerte (les cibles peuvent fuir). Touche 3 : missile téléguidé ultra rapide (900 u/s) qui suit ton curseur. Dézoome pour voir toute la carte.",
-        "Téléguidés : la caméra suit le missile ou la torpille pendant son vol ; si le pilote est coulé, ils filent droit.",
+        "Téléguidés : la caméra suit le missile ou la torpille pendant son vol ; si le pilote est coulé, ils filent droit. Les dégâts du porte-avions sont modérés : frappe 130, missile 100.",
     ] },
     { title: "Modes de jeu et réseau", lines: [
         "L'hôte choisit le mode avec le bouton « Mode » du salon (6 sièges, les libres sont pris par des bots).",

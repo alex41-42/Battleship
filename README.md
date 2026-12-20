@@ -17,12 +17,12 @@ Ouvre `index.html`. Solo contre 5 bots, ou 2 à 6 joueurs en ligne : l'hôte cho
 | M | couper / rétablir le son (mémorisé) |
 | Clic sur la mini-carte | (porte-avions) frappe aérienne à cet endroit |
 
-| Touche | Classes standard | Sous-marin | Porte-avions |
+| Touche | Navires de surface | Sous-marin | Porte-avions |
 |---|---|---|---|
 | 1 | canons | canons | canons |
 | 2 | missiles | missiles | **frappe aérienne** |
 | 3 | torpilles | torpilles | **missile téléguidé** |
-| 4 | — | **torpille guidée** | — |
+| 4 | **torpille guidée** | **torpille guidée** (tirable plongé) | — |
 
 ## Classes
 Réglées dans `config.js` (`CLASSES`, munitions dans `ARMS`) : Destroyer (rapide, fragile), Croiseur (équilibré), Cuirassé (lent, résistant, gros canons), Éclaireur (radar très long), Furtif (repéré deux fois plus tard), Sous-marin, Porte-avions.
@@ -40,15 +40,15 @@ Réglées dans `config.js` (`CLASSES`, munitions dans `ARMS`) : Destroyer (rapid
 - **Missile** (portée 2400 u, 340 u/s) : guidé sur un navire en surface proche du point visé *si* le tireur le voit ou l'a identifié au radar (écho ≥ 2) ; sinon il explose au point visé. Le panache trahit le tireur. N'atteint pas un sous-marin plongé.
 - **Torpille** : salve de 3 en éventail, 80 u/s, trajectoire droite, 1800 u, touche aussi les navires plongés, s'arrête sur les îles. Visible (sillage) à moins de 1400 u.
 - **Zones de dégâts** : missile 140 u, torpille 170 u de rayon. Dégâts pleins dans le noyau (35 % du rayon), puis décroissance linéaire jusqu'à 40 % au bord. Le viseur affiche le cercle touché. Elle blesse aussi le tireur (mais pas ses alliés).
-- **Missile téléguidé du porte-avions** (`GUIDED`, 6 munitions, touche 3) : 900 u/s, portée 3600 u, 140 dégâts, zone 110 u, rechargement 5 s. N'atteint pas un plongé.
-- **Torpille guidée du sous-marin** (`GUIDED_TORP`, 3 munitions, touche 4) : 700 u/s, portée 3000 u, 150 dégâts, zone 120 u, rechargement 9 s. Sous l'eau : **tirable en plongée**, touche tout navire **même plongé**, s'écrase sur les îles.
+- **Missile téléguidé du porte-avions** (`GUIDED`, 6 munitions, touche 3) : 900 u/s, portée 3600 u, 100 dégâts, zone 110 u, rechargement 5 s. N'atteint pas un plongé.
+- **Torpille guidée** (`GUIDED_TORP`, **tous les navires sauf le porte-avions**, touche 4) : 700 u/s, portée 3000 u, 150 dégâts, zone 120 u, rechargement 9 s. Munitions : destroyer 2, croiseur 2, cuirassé 2, éclaireur 1, furtif 2, sous-marin 2. Sous l'eau : touche tout navire **même plongé**, s'écrase sur les îles ; le sous-marin peut la **tirer en plongée**.
 - Les deux armes guidées tournent en vol (2,6 / 2,2 rad/s) vers le **curseur** du pilote ; la caméra les suit tant qu'elles volent. Si le pilote est coulé, elles filent droit.
 
 ## Sous-marin
-Plongée progressive (5 s, touche X). Plongé : invisible au radar, intouchable par obus et missiles, vu à l'œil à 220 u seulement, mais radar coupé (il garde son **sonar**), plus lent, torpilles seulement (classique ou guidée). Les autres navires ont un sonar plus ou moins long pour le détecter de près.
+Plongée progressive (5 s, touche X). Plongé : invisible au radar, intouchable par obus et missiles, vu à l'œil à 220 u seulement, mais radar coupé (il garde son **sonar**), plus lent, torpilles seulement (classique ou guidée). 1100 PV. Les autres navires ont un sonar plus ou moins long pour le détecter de près.
 
 ## Porte-avions
-Classe `porteavions` : 1800 PV, 18 nœuds max, canons faibles, aucun missile ni torpille classiques. Il **voit toute la carte** (tous les navires, positions exactes, sauf les sous-marins plongés ; les îles ne bloquent pas ; vision partagée avec ses alliés). Touche **2** = **frappe aérienne** (`STRIKE`) : 8 munitions, rechargement 8 s, zone de 150 u visée n'importe où, impact **5 s** après (cercle d'alerte rouge et sirène pour ceux à moins de 2000 u, avions visibles), 190 dégâts dégressifs, seulement sur les navires en surface. La mini-carte (bas droite) montre tous les navires et les frappes en cours ; un clic dessus lance une frappe. Bots : un porte-avions bot fuit les ennemis proches, se met à l'abri et frappe l'ennemi le plus lent ; les autres bots n'esquivent une frappe que pendant ses 3 dernières secondes.
+Classe `porteavions` : 1800 PV, 18 nœuds max, canons faibles (22 dégâts), aucun missile ni torpille classiques. Il **voit toute la carte** (tous les navires, positions exactes, sauf les sous-marins plongés ; les îles ne bloquent pas ; vision partagée avec ses alliés). Touche **2** = **frappe aérienne** (`STRIKE`) : 8 munitions, rechargement 8 s, zone de 150 u visée n'importe où, impact **5 s** après (cercle d'alerte rouge et sirène pour ceux à moins de 2000 u, avions visibles), 130 dégâts dégressifs, seulement sur les navires en surface. La mini-carte (bas droite) montre tous les navires et les frappes en cours ; un clic dessus lance une frappe. Bots : un porte-avions bot fuit les ennemis proches, se met à l'abri et frappe l'ennemi le plus lent ; les autres bots n'esquivent une frappe que pendant ses 3 dernières secondes.
 
 ## Îles, réparation
 - **Îles = abris** : elles arrêtent la vue, le radar, le sonar et les obus (missiles et torpilles s'y détruisent). Il suffit de se placer de l'autre côté.
@@ -92,7 +92,7 @@ Balayage de 3,5 s/tour, nord en haut. Une cible n'est « pingée » que quand le
 
 ## Limites connues
 - L'onglet de l'hôte doit rester visible : un onglet en arrière-plan ralentit son minuteur et la partie.
-- Équilibrage mesuré avec des bots (160 parties à 6) : victoires de ~10 % (Furtif) à ~21 % (Sous-marin) selon la classe, durée moyenne ~7 min en chacun pour soi ; les bots exploitent moins bien le porte-avions et le sous-marin qu'un humain.
+- Équilibrage mesuré avec des bots (160 parties à 6) : victoires de ~12 % (porte-avions) à ~22 % (croiseur, sous-marin) selon la classe, durée moyenne ~7 min en chacun pour soi ; les bots exploitent moins bien le porte-avions et le sous-marin qu'un humain.
 - Testé sous Chromium (solo, 4 pages WebRTC via un serveur PeerJS local, salle pleine, mauvais code, départ d'un invité, nouvelle partie, départ de l'hôte). Le deathmatch et les armes guidées n'ont été testés en réseau que via le moteur hôte (pas à travers un vrai lien WebRTC à 6). **Le serveur public PeerJS n'a pas pu être testé depuis mon environnement** : s'il est indisponible, le salon affiche « Serveur de mise en relation injoignable ». Pas testé sur Safari/Firefox. Les sons n'ont pas pu être écoutés (seulement vérifiés : signal non vide, sans valeur invalide).
 
 ## Tests

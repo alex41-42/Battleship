@@ -45,7 +45,7 @@
     },
     sousmarin: {
       label: "Sous-marin", desc: "Plonge (X) : invisible au radar, intouchable par les obus et missiles. Torpilles en salve, mais il faut s'approcher.",
-      hp: 1350, maxSpeed: 30, accel: 4.5, decel: 5, turn: 0.6, turnAccel: 0.42, latDrag: 1.8,
+      hp: 1100, maxSpeed: 30, accel: 4.5, decel: 5, turn: 0.6, turnAccel: 0.42, latDrag: 1.8,
       length: 90, width: 10, turrets: [0.15], turretSpeed: 1.4,
       dmg: 40, reload: 2.5, range: 800, spread: 0.03, radar: 1500, stealthRadar: 1, stealthVisual: 0.8,
     },
@@ -54,7 +54,7 @@
       desc: "Très lent et gros, canons faibles. Mais il voit TOUTE la carte (sauf les sous-marins plongés) et lance des frappes aériennes n'importe où (touche 2, 5 s d'avertissement).",
       hp: 1800, maxSpeed: 18, accel: 2.4, decel: 2.8, turn: 0.24, turnAccel: 0.17, latDrag: 1.2,
       length: 190, width: 32, turrets: [0.38, -0.32], turretSpeed: 1.2,
-      dmg: 30, reload: 1.3, range: 800, spread: 0.035, radar: 2500, stealthRadar: 1.0, stealthVisual: 1.0,
+      dmg: 22, reload: 1.3, range: 800, spread: 0.035, radar: 2500, stealthRadar: 1.0, stealthVisual: 1.0,
     },
   };
 
@@ -65,12 +65,12 @@
    *  canDive : peut plonger
    */
   const ARMS = {
-    destroyer: { missiles: 4, torpedoes: 3, sonar: 1300 },
-    croiseur: { missiles: 6, torpedoes: 2, sonar: 900 },
-    cuirasse: { missiles: 3, torpedoes: 1, sonar: 650 },
-    eclaireur: { missiles: 3, torpedoes: 1, sonar: 1100 },
-    furtif: { missiles: 4, torpedoes: 2, sonar: 900 },
-    sousmarin: { missiles: 2, torpedoes: 5, guided: 3, sonar: 900, canDive: true },
+    destroyer: { missiles: 4, torpedoes: 3, guided: 2, sonar: 1300 },
+    croiseur: { missiles: 6, torpedoes: 2, guided: 2, sonar: 900 },
+    cuirasse: { missiles: 3, torpedoes: 1, guided: 2, sonar: 650 },
+    eclaireur: { missiles: 3, torpedoes: 1, guided: 1, sonar: 1100 },
+    furtif: { missiles: 4, torpedoes: 2, guided: 2, sonar: 900 },
+    sousmarin: { missiles: 2, torpedoes: 5, guided: 2, sonar: 900, canDive: true },
     porteavions: { missiles: 0, torpedoes: 0, strikes: 8, guided: 6, sonar: 500 }, // pas de missiles ni de torpilles : la frappe aérienne prend la touche 2
   };
   for (const id in ARMS) Object.assign(CLASSES[id], { canDive: false, guided: 0 }, ARMS[id]);
@@ -92,12 +92,12 @@
     // (FULL_FRAC du rayon), puis décroissance linéaire jusqu'à MIN_FRAC des dégâts au bord.
     // Frappe aérienne du porte-avions : zone visée n'importe où sur la carte ; les avions arrivent après `delay` s (les cibles peuvent fuir).
     // Ne touche que les navires en surface ; mêmes zones de dégâts que les missiles.
-    STRIKE: { delay: 5, radius: 150, dmg: 190, reload: 8 },
+    STRIKE: { delay: 5, radius: 150, dmg: 130, reload: 8 },
     MISSILE: { speed: 340, turnRate: 1.6, range: 2400, dmg: 150, radius: 140, arm: 1.0, reload: 3.5 },
     // Missile téléguidé (porte-avions et sous-marin) : ultra rapide, il suit en direct le curseur de son pilote (la caméra le suit).
     // Un sous-marin ne peut le lancer qu'à faible profondeur ; comme les missiles, il épargne les navires plongés.
-    GUIDED: { speed: 900, turnRate: 2.6, range: 3600, dmg: 140, radius: 110, reload: 5 },
-    // Torpille téléguidée du sous-marin : sous l'eau, donc tirable en plongée, touche tout navire (même plongé), s'écrase sur les îles.
+    GUIDED: { speed: 900, turnRate: 2.6, range: 3600, dmg: 100, radius: 110, reload: 5 },
+    // Torpille téléguidée (tous les navires sauf le porte-avions, qui a le missile GUIDED) : sous l'eau, donc tirable en plongée pour le sous-marin, touche tout navire (même plongé), s'écrase sur les îles.
     GUIDED_TORP: { speed: 700, turnRate: 2.2, range: 3000, dmg: 150, radius: 120, reload: 9 },
     TORPEDO: { speed: 80, range: 1800, dmg: 240, radius: 170, arm: 2.0, reload: 6, fan: 0.1, count: 3 },
     FULL_FRAC: 0.35, MIN_FRAC: 0.4,
