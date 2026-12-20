@@ -20,7 +20,7 @@ function drawMenu(selectedOption = 0, options = ["Play", "How to play", "Credits
     const logoBottom = drawLogo(SCREEN_HEIGHT * 0.04, SCREEN_HEIGHT * 0.26);
     const titleY = logoBottom + 44;
     drawText(ctx, "Naval Combat", SCREEN_WIDTH * 0.5, titleY, 40, ThemeColors["title"], 1, true);
-    drawText(ctx, "Combat naval en temps réel · 6 navires · radar", SCREEN_WIDTH * 0.5, titleY + 28, 16, ThemeColors["text"], 1, true);
+    drawText(ctx, "Combat naval en temps réel · 6 navires · 7 classes · 4 modes", SCREEN_WIDTH * 0.5, titleY + 28, 16, ThemeColors["text"], 1, true);
 
     const gap = 48;
     const yStart = titleY + 80;
@@ -41,30 +41,51 @@ function drawMenu(selectedOption = 0, options = ["Play", "How to play", "Credits
         drawText(ctx, G.notice, SCREEN_WIDTH * 0.5, SCREEN_HEIGHT - 28, 16, [255, 150, 150], 1, true);
 }
 
+/** Pages de l'aide (←/→ ou boutons pour tourner les pages). */
+const HELP_PAGES = [
+    { title: "Pilotage et vue", lines: [
+        "Pilote : Z/W (ou ↑) accélère, S (ou ↓) ralentit puis recule, Q/A et D (ou ← →) tournent la barre. Le navire a de l'inertie : il glisse, freine et tourne progressivement.",
+        "Tir : la souris oriente les tourelles (vitesse limitée), clic gauche ou Espace pour tirer. Un obus met du temps à arriver : vise EN AVANCE d'une cible qui bouge (le viseur donne distance et temps de vol).",
+        "Armes : touches 1 / 2 / 3 / 4 (ou E pour changer) ou boutons en bas. 1 canons (illimités) · 2 missiles (frappe aérienne pour le porte-avions) · 3 torpilles (missile téléguidé pour le porte-avions) · 4 torpille guidée (sous-marin). X plonge (sous-marin). Molette : zoom. M : son.",
+        "Radar (bas gauche) : un tour toutes les 3,5 s. Un ennemi n'apparaît que quand le faisceau le croise : écho « ? », puis classe et vitesse, puis position fiable ; l'écho s'estompe entre deux passages.",
+        "Vue directe : ~900 u autour de toi. Un navire qui tire se trahit de loin pendant quelques secondes.",
+        "Îles : elles arrêtent la vue, le radar, le sonar et les obus : cache-toi derrière ! Après 6 s sans dégâts la coque se répare ; à l'abri d'une île (aucun ennemi en ligne de vue) c'est environ 4× plus rapide.",
+        "Réapprovisionnement : quand ta coque est de nouveau à 100 % après avoir été touchée, tes missiles, torpilles, frappes et téléguidés sont remplis. Un navire jamais touché n'est pas réapprovisionné.",
+    ] },
+    { title: "Armes et navires", lines: [
+        "Missiles et torpilles sont en nombre LIMITÉ et font des dégâts de ZONE (le viseur montre le cercle touché ; le tireur peut s'y blesser). Le missile se guide sur un écho identifié ; la torpille (salve de 3, lente, droite) touche aussi les plongés et s'arrête sur les îles.",
+        "Classes : Destroyer (rapide, fragile) · Croiseur (équilibré) · Cuirassé (lent, résistant, gros canons) · Éclaireur (radar très long) · Furtif (repéré tard) · Sous-marin · Porte-avions.",
+        "Sous-marin : X plonge. Plongé, il est invisible au radar, hors de portée des obus et missiles ; son radar est coupé (sonar court) et il ne tire que des torpilles. Sa torpille guidée (touche 4, 700 u/s) se tire EN PLONGÉE, touche même les navires plongés et suit ton curseur.",
+        "Porte-avions : lent et fragile de près, mais il voit TOUTE la carte (sauf les plongés). Touche 2 ou clic sur la mini-carte : frappe aérienne n'importe où, impact 5 s après l'alerte (les cibles peuvent fuir). Touche 3 : missile téléguidé ultra rapide (900 u/s) qui suit ton curseur. Dézoome pour voir toute la carte.",
+        "Téléguidés : la caméra suit le missile ou la torpille pendant son vol ; si le pilote est coulé, ils filent droit.",
+    ] },
+    { title: "Modes de jeu et réseau", lines: [
+        "L'hôte choisit le mode avec le bouton « Mode » du salon (6 sièges, les libres sont pris par des bots).",
+        "Chacun pour soi : le dernier navire à flot gagne.",
+        "3v3 : bord du haut contre bord du bas. 2v2v2 : trois équipes de deux (bleue, rouge, verte). En équipe : vision et échos radar partagés, alliés toujours visibles, pas de tir ami ; victoire quand il ne reste qu'une équipe.",
+        "Deathmatch : chacun pour soi, sans élimination. Coulé, tu choisis un autre navire et tu réapparais après 8 s, protégé 3 s (bulle bleue). Premier à 8 victimes, ou le plus de victimes après 10 min.",
+        "Fin du temps (12 min hors deathmatch) : le plus de coque restante l'emporte.",
+        "En ligne : « Héberger » affiche un code de 5 caractères, les autres choisissent « Rejoindre » et le tapent. Si un joueur part, un bot prend son navire.",
+    ] },
+];
+let helpPage = 0;
+
+/** Dessine la page d'aide courante ; retourne true quand on demande à revenir au menu. */
 function drawHowToPlay() {
     fillRect(ctx, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, ThemeColors["font"]);
-    drawText(ctx, "Comment jouer", SCREEN_WIDTH * 0.5, SCREEN_HEIGHT * 0.1, 32, ThemeColors["title"], 1, true);
-    const w = Math.min(760, SCREEN_WIDTH - 40);
+    const page = HELP_PAGES[helpPage];
+    drawText(ctx, `Comment jouer — ${page.title}  (${helpPage + 1}/${HELP_PAGES.length})`, SCREEN_WIDTH * 0.5, SCREEN_HEIGHT * 0.08, 28, ThemeColors["title"], 1, true);
+    const w = Math.min(780, SCREEN_WIDTH - 40);
     const x = (SCREEN_WIDTH - w) * 0.5;
-    const lines = [
-        "Pilote : Z/W (ou ↑) accélère, S (ou ↓) ralentit puis recule, Q/A et D (ou ← →) font tourner la barre. Le navire a de l'inertie : il glisse, freine et tourne progressivement.",
-        "Canons : la souris oriente les tourelles (elles tournent à vitesse limitée), clic gauche ou Espace pour tirer. Un obus met du temps à arriver : vise EN AVANCE d'une cible qui bouge. Le viseur indique distance et temps de vol.",
-        "Radar (en bas à gauche) : le balayage fait un tour toutes les 3,5 s. Un ennemi ne s'affiche que quand le faisceau le croise : d'abord un écho « ? », puis sa classe et sa vitesse, puis une position fiable. Les échos s'estompent entre deux passages.",
-        "Armes (1/2/3) : canons illimités ; missiles (guidés s'ils ont un écho identifié) et torpilles (salve de 3, lentes, droites) sont en nombre LIMITÉ et font des dégâts de ZONE : le viseur montre le cercle touché. Les torpilles touchent aussi les sous-marins plongés.",
-        "Sous-marin : X plonge. Plongé, il est invisible au radar, hors de portée des obus et missiles, mais son radar est coupé (sonar court) et il ne tire que des torpilles. Les autres navires le détectent au sonar de proche.",
-        "Îles : elles arrêtent la vue, le radar, le sonar et les obus — cache-toi derrière ! Hors de portée de vue, ta coque se répare lentement ; à l'abri d'une île (aucun ennemi en ligne de vue) la réparation est environ 4× plus rapide.",
-        "Deathmatch (bouton « Mode » de l'hôte) : chacun pour soi, sans élimination. Coulé, tu choisis un autre navire et tu réapparais après 8 s, protégé 3 s. Premier à 8 victimes (ou le plus de victimes en 10 min) gagne.",
-        "Téléguidés : le porte-avions (touche 3) a un missile ultra rapide (900 u/s) ; le sous-marin (touche 4) a une torpille guidée tirable EN PLONGÉE, qui touche même les navires plongés. Ils suivent ton curseur en vol et la caméra les accompagne. Réapprovisionnement : quand ta coque est réparée à 100 % après avoir été touchée, missiles, torpilles, frappes et téléguidés sont remplis.",
-        "Porte-avions : voit toute la carte et frappe n'importe où (touche 2 ou clic sur la mini-carte), impact 5 s après l'alerte. Il est lent et fragile de près : reste derrière une île.",
-        "Modes d'équipe (bouton « Mode » de l'hôte dans le salon) : 3v3 = bord du haut contre bord du bas ; 2v2v2 = trois équipes de deux (bleue, rouge, verte). Vision et échos radar partagés, pas de tir ami, victoire quand il ne reste qu'une équipe.",
-        "Vue directe : seulement ~900 u autour de toi. Un navire qui tire se trahit à longue distance pendant quelques secondes.",
-        "Son : effets synthétisés (tirs, explosions, radar, moteur). Touche M pour couper ou rétablir.",
-        "Molette : zoom. La caméra se décale vers la souris pour voir plus loin.",
-        "Gagne en coulant tous les adversaires ; à la fin du temps, le plus de coque restante l'emporte.",
-    ];
-    let y = SCREEN_HEIGHT * 0.1 + 50;
-    for (const line of lines) y = drawParagraph(ctx, line, x, y, w, 17, ThemeColors["text"]) + 10;
-    drawText(ctx, "Press [Enter] to return to the Menu", SCREEN_WIDTH * 0.5, SCREEN_HEIGHT * 0.95, 18, ThemeColors["text"], 1, true);
+    let y = SCREEN_HEIGHT * 0.08 + 36;
+    for (const line of page.lines) y = drawParagraph(ctx, line, x, y, w, 16, ThemeColors["text"]) + 8;
+    const by = SCREEN_HEIGHT - 52, bw = 150;
+    let close = pressed.has("Enter") || pressed.has("Escape");
+    if (button("← Précédent", SCREEN_WIDTH / 2 - bw * 1.5 - 10, by, bw, 36, { enabled: helpPage > 0 }) || (pressed.has("ArrowLeft") && helpPage > 0)) helpPage--;
+    if (button("Menu", SCREEN_WIDTH / 2 - bw / 2, by, bw, 36)) close = true;
+    if (button("Suivant →", SCREEN_WIDTH / 2 + bw / 2 + 10, by, bw, 36, { enabled: helpPage < HELP_PAGES.length - 1 }) || (pressed.has("ArrowRight") && helpPage < HELP_PAGES.length - 1)) helpPage++;
+    if (close) helpPage = 0;
+    return close;
 }
 
 function drawCredits() {

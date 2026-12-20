@@ -102,4 +102,4 @@ let radarAngle = 0; // petit balayage décoratif du menu
 
 // Menu
 let selectedOption = 0;
-const options = ["Jouer (solo contre 3 bots)", "Héberger (en ligne, avec un code)", "Rejoindre avec un code", "Comment jouer", "Crédits"];
+const options = ["Jouer (solo contre 5 bots)", "Héberger (en ligne, avec un code)", "Rejoindre avec un code", "Comment jouer", "Crédits"];

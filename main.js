@@ -31,9 +31,7 @@ function gameLoop() {
     }
 
     else if (state === "How to play") {
-        drawHowToPlay();
-
-        if (pressed.has('Enter') || click) { state = "Menu"; click = null; }
+        if (drawHowToPlay()) state = "Menu"; // ←/→ ou boutons : pages ; Entrée / Échap / « Menu » : retour
     }
 
     else if (state === "Credits") {
