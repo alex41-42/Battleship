@@ -123,6 +123,11 @@ const Sound = (() => {
         },
         /** Tonnerre lointain pendant une tempête. */
         thunder() { noise({ dur: 2.6, f0: 500, f1: 40, gain: 0.7 }, UI); tone({ f0: 48, f1: 24, dur: 2.2, gain: 0.6 }, UI); },
+        /** Drapeau : prise (deux notes montantes), perte (descendantes), capture (fanfare courte). */
+        flag(kind) {
+            const seq = kind === "capture" ? [523, 659, 784, 1047] : kind === "pickup" ? [440, 660] : kind === "drop" ? [440, 294] : [392, 523];
+            seq.forEach((f, i) => tone({ type: "triangle", f0: f, dur: 0.22, gain: 0.35, t0: i * 0.12 }, UI));
+        },
         missileLaunch(x, y) { noise({ dur: 1.2, f0: 400, f1: 3200, type: "bandpass", q: 0.8, gain: 0.55 }, spatial(x, y)); },
         torpedoLaunch(x, y) {
             const sp = spatial(x, y);

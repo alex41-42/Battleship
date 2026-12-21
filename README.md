@@ -1,4 +1,4 @@
-# Naval Combat 6 — combat naval 2D en temps réel (Canvas), 6 joueurs
+# Naval Combat 6 — combat naval 2D en temps réel (Canvas), 8 joueurs
 
 Combat naval vu du dessus, en temps réel, sur une carte continue de 6000×6000 u (14 îles). Jusqu'à **6 navires** (humains et bots), **7 classes**, **4 modes de jeu**, multijoueur WebRTC par code de salle.
 
@@ -67,6 +67,15 @@ Classe `porteavions` : 1800 PV, 18 nœuds max, canons faibles (22 dégâts), auc
 - Stock : destroyer 3, autres classes 1 (`asw` dans `ARMS`) ; fait partie du réapprovisionnement à 100 % de coque. Les bots l'utilisent sur un sous-marin identifié à portée.
 - Sous-marins plongés : réparation × `SUB_REGEN_MUL` (0,35).
 - Tests : `tests/t_asw.js`.
+
+## 4v4, capture du drapeau, nom et équipe
+- **8 sièges** (`PLAYERS`) : chacun pour soi et deathmatch à 8, 4v4 et drapeau à 4+4, 3v3 et 2v2v2 restent à 6 (le salon n'ouvre que les sièges du mode ; changer de mode est refusé si un joueur occupe un siège absent du nouveau mode).
+- **Nom** : champ dans le salon (14 caractères, lettres/chiffres/espace/`_.-`), mémorisé dans `localStorage` ; le serveur nettoie aussi le nom reçu.
+- **Équipe** : « Auto » ou une équipe non complète. Au lancement l'hôte place d'abord les choix, puis les indécis et les bots comblent (équipe d'origine si de la place). L'équipe n'est plus liée au siège : `entry.team` dans `createWorld`, départ via `Config.teamSpawn(nbÉquipes, taille, équipe, rang)`, couleur par équipe + rang.
+- **4v4** : `teams = 4` (rangées haut / bas de 4 navires).
+- **Capture du drapeau** (`ctf: true`, 4v4, `Config.CTF`, `Config.BASES`) : bases (rayon 300) à y = 1300 / 4700, drapeau au centre ; prise à 120 u par un ennemi en surface ; capture à 230 u de sa base si son drapeau y est ; porteur −12 % de vitesse et visible de tous les joueurs sur toute la carte (drapeaux aussi sur le radar) ; drapeau lâché à la mort du porteur, retour par un allié ou auto après 20 s ; réapparition après 8 s dans son camp avec bouclier ; réparation rapide dans sa base ; fin à 3 captures ou 900 s (égalité possible). Les îles évitent les bases.
+- **Bots** : le porteur rentre, 1 équipier sur 4 défend, les autres attaquent par des voies différentes (`ctfGoal` dans bot.js) ; ils tirent librement en route.
+- Affichage : `ctffx.js` (bases, drapeaux, score, flèches, carte du porte-avions), événements `flag` globaux. Tests : `tests/t_ctf.js`.
 
 ## Radar
 Balayage de 3,5 s/tour, nord en haut. Une cible n'est « pingée » que quand le faisceau la croise : écho `?` (1) → classe + vitesse (2) → position fiable (3), puis l'écho s'estompe (9 s). Vue directe 900 u. Tirer te trahit à 1800 u pendant 3,5 s.

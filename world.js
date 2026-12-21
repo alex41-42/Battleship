@@ -19,13 +19,14 @@
   const positiveAngle = (a) => ((a % U.TAU) + U.TAU) % U.TAU; // [0, 2π)
 
   /** Îles réparties au hasard (graine partagée avec les clients, qui les redessinent). */
-  function makeIslands(seed) {
+  function makeIslands(seed, ctf) {
     const rand = U.mulberry32(seed);
     const out = [];
     for (let attempt = 0; attempt < 800 && out.length < C.ISLANDS; attempt++) {
       const r = 90 + rand() * 170;
       const x = 450 + rand() * (C.WORLD - 900), y = 450 + rand() * (C.WORLD - 900);
       if (C.SPAWNS.some((p) => U.dist(x, y, p.x, p.y) < 800 + r)) continue;
+      if (ctf && C.BASES.some((b) => U.dist(x, y, b.x, b.y) < b.r + 250 + r)) continue; // les bases restent dégagées
       if (out.some((o) => U.dist(x, y, o.x, o.y) < o.r + r + 260)) continue;
       out.push({ x, y, r, seed: Math.floor(rand() * 1e9) });
     }
@@ -39,13 +40,21 @@
   function createWorld(entries, seed = 1, opts = {}) {
     const crand = U.mulberry32(seed + 7919); // hasard du combat, reproductible
     const wrand = U.mulberry32(seed + 31337); // hasard de la météo (indépendant du combat)
+    const ctf = Boolean(opts.ctf) && !opts.dm;
+    const teamSize = opts.dm ? 0 : ctf ? 4 : opts.teams === true ? 3 : [2, 3, 4].includes(Number(opts.teams)) ? Number(opts.teams) : 0;
+    const nTeams = teamSize === 2 ? 3 : 2;
+    // équipe de chaque siège : choisie (entry.team) ou, par défaut, siège / taille d'équipe ; rang = ordre dans l'équipe
+    const teamOfSeat = entries.map((e, seat) => (teamSize ? (Number.isInteger(e.team) && e.team >= 0 && e.team < nTeams ? e.team : Math.floor(seat / teamSize)) : seat));
+    const slots = teamOfSeat.map((t, i) => teamOfSeat.slice(0, i).filter((x) => x === t).length);
     const w = {
-      seed, size: C.WORLD, t: 0, islands: makeIslands(seed),
-      ships: entries.map((e, seat) => S.createShip(seat, e, C.SPAWNS[seat])),
+      seed, size: C.WORLD, t: 0, islands: makeIslands(seed, ctf),
+      ships: entries.map((e, seat) => S.createShip(seat, e, teamSize ? C.teamSpawn(nTeams, teamSize, teamOfSeat[seat], slots[seat]) : C.SPAWNS[seat])),
       shells: [], proj: [], strikes: [], weather: [], nextWeatherAt: C.WEATHER.first, nextWeatherId: 1, weatherOn: opts.weather !== false, events: [], nextEvent: 1, nextShell: 1, nextProj: 1,
-      winner: null, winnerTeam: null, over: false, dm: Boolean(opts.dm), matchTime: opts.dm ? C.DM_TIME : C.MATCH_TIME, timeLeft: opts.dm ? C.DM_TIME : C.MATCH_TIME, onRespawn: null, teams: Boolean(opts.teams) && !opts.dm, teamSize: opts.dm ? 0 : opts.teams === true ? 3 : [2, 3].includes(Number(opts.teams)) ? Number(opts.teams) : 0,
+      winner: null, winnerTeam: null, over: false, dm: Boolean(opts.dm), ctf: null, respawns: Boolean(opts.dm) || ctf,
+      matchTime: opts.dm ? C.DM_TIME : ctf ? C.CTF.time : C.MATCH_TIME, timeLeft: opts.dm ? C.DM_TIME : ctf ? C.CTF.time : C.MATCH_TIME, onRespawn: null, teams: teamSize > 0, teamSize, nTeams,
     };
-    for (const s of w.ships) s.team = w.teamSize ? Math.floor(s.seat / w.teamSize) : s.seat; // chacun pour soi : une équipe par joueur
+    w.ships.forEach((s, i) => { s.team = teamOfSeat[i]; s.slot = slots[i]; s.home = { x: s.x, y: s.y, h: s.h }; });
+    if (ctf) w.ctf = { bases: C.BASES.map((b) => ({ ...b })), flags: [0, 1].map((t) => ({ team: t, state: "home", x: C.BASES[t].x, y: C.BASES[t].y, by: null, dropAt: 0 })), score: [0, 0], toWin: C.CTF.toWin };
     const ally = (a, b) => a !== b && a.team === b.team;
     w.cursor = w.ships.map(() => 0); // dernier événement envoyé à chaque joueur
 
@@ -361,6 +370,7 @@
       for (const o of w.ships) {
         if (o === ship || !o.alive || ally(ship, o)) continue;
         const d = U.dist(ship.x, ship.y, o.x, o.y), hidden = S.isHidden(o);
+        if (w.ctf && o.flag != null) { visible.push(o); continue; } // le porteur du drapeau est visible de tous, partout
         if (ship.cfg.carrier && !hidden) { visible.push(o); continue; } // porte-avions : ses avions et satellites voient toute la carte (pas les plongés)
         if (d <= (hidden ? C.SUB_VISUAL * wxMul(ship, o).vis : visualRange(o, ship)) || (!hidden && o.revealUntil > w.t && d <= C.REVEAL_RANGE))
           if (!blocked(ship, o)) visible.push(o);
@@ -391,6 +401,7 @@
     // ----- deathmatch : réapparition et fin de partie -----
     /** Le départ le plus éloigné des navires à flot (un peu de hasard pour varier). */
     function spawnPoint(seat) {
+      if (w.teams) return w.ships[seat].home; // en équipe : on réapparaît dans son camp
       const others = w.ships.filter((s) => s.alive && s.id !== seat);
       let best = C.SPAWNS[0], bs = -1;
       for (const p of C.SPAWNS) {
@@ -404,7 +415,7 @@
     /** Choix du prochain navire d'un joueur coulé (valable jusqu'à la réapparition). */
     function setRespawnClass(seat, cls) {
       const s = w.ships[seat];
-      if (!w.dm || !s || s.alive || !Object.hasOwn(C.CLASSES, cls)) return false;
+      if (!w.respawns || !s || s.alive || !Object.hasOwn(C.CLASSES, cls)) return false;
       s.nextCls = cls; return true;
     }
 
@@ -412,7 +423,7 @@
       const old = w.ships[seat], ids = Object.keys(C.CLASSES);
       const cls = old.bot ? ids[Math.floor(crand() * ids.length)] : Object.hasOwn(C.CLASSES, old.nextCls) ? old.nextCls : old.clsId;
       const s = S.createShip(seat, { name: old.name, cls, bot: old.bot }, spawnPoint(seat));
-      Object.assign(s, { kills: old.kills, deaths: old.deaths, damageDealt: old.damageDealt, team: old.team, shieldUntil: w.t + C.SPAWN_SHIELD });
+      Object.assign(s, { kills: old.kills, deaths: old.deaths, damageDealt: old.damageDealt, team: old.team, slot: old.slot, home: old.home, caps: old.caps || 0, shieldUntil: w.t + C.SPAWN_SHIELD });
       w.ships[seat] = s;
       emit({ type: "spawn", seat, x: s.x, y: s.y });
       if (w.onRespawn) w.onRespawn(seat);
@@ -432,6 +443,50 @@
       const top = [...w.ships].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || b.damageDealt - a.damageDealt)[0];
       if (top.kills < C.DM_KILLS && w.timeLeft > 0) return;
       w.over = true; w.winner = top.kills > 0 ? top.id : null; w.winnerTeam = w.winner == null ? null : top.team;
+    }
+
+    // ----- capture du drapeau -----
+    const flagOf = (team) => w.ctf.flags[team];
+    const baseOf = (team) => w.ctf.bases[team];
+    const inOwnBase = (s) => Boolean(w.ctf) && U.dist(s.x, s.y, baseOf(s.team).x, baseOf(s.team).y) < baseOf(s.team).r;
+    function flagReturn(f, by) { f.state = "home"; f.by = null; f.x = baseOf(f.team).x; f.y = baseOf(f.team).y; emit({ type: "flag", what: "return", team: f.team, by, x: f.x, y: f.y }); }
+    function updateCtf() {
+      const F = C.CTF;
+      for (const f of w.ctf.flags) {
+        if (f.state === "carried") {
+          const c = w.ships[f.by];
+          if (c && c.alive && c.flag === f.team) { f.x = c.x; f.y = c.y; c.revealUntil = Math.max(c.revealUntil, w.t + 0.6); continue; } // le porteur est repérable
+          if (c) { c.flag = null; f.x = c.x; f.y = c.y; }
+          f.state = "dropped"; f.dropAt = w.t; emit({ type: "flag", what: "drop", team: f.team, by: f.by, x: f.x, y: f.y }); // porteur coulé : drapeau lâché sur place
+          f.by = null;
+        }
+        for (const s of w.ships) {
+          if (!s.alive || !S.isSurfaced(s) || U.dist(s.x, s.y, f.x, f.y) > F.pick) continue;
+          if (s.team !== f.team) { // ennemi : prise du drapeau (un seul à la fois)
+            if (s.flag != null) continue;
+            f.state = "carried"; f.by = s.id; s.flag = f.team;
+            emit({ type: "flag", what: "pickup", team: f.team, by: s.id, x: f.x, y: f.y });
+            break;
+          }
+          if (f.state === "dropped") { flagReturn(f, s.id); break; } // un allié le touche : retour immédiat
+        }
+        if (f.state === "dropped" && w.t - f.dropAt > F.returnTime) flagReturn(f, null);
+      }
+      for (const s of w.ships) { // dépôt : porteur dans sa base, son propre drapeau au chaud
+        if (!s.alive || s.flag == null) continue;
+        const b = baseOf(s.team);
+        if (U.dist(s.x, s.y, b.x, b.y) > F.capture || flagOf(s.team).state !== "home") continue;
+        const f = flagOf(s.flag); s.flag = null; w.ctf.score[s.team]++; s.caps = (s.caps || 0) + 1;
+        emit({ type: "flag", what: "capture", team: s.team, by: s.id, x: b.x, y: b.y });
+        f.state = "home"; f.by = null; f.x = baseOf(f.team).x; f.y = baseOf(f.team).y; // le drapeau capturé retourne chez son équipe
+      }
+      const sc = w.ctf.score;
+      if (sc[0] >= w.ctf.toWin || sc[1] >= w.ctf.toWin || w.timeLeft <= 0) {
+        w.over = true;
+        w.winnerTeam = sc[0] === sc[1] ? null : sc[0] > sc[1] ? 0 : 1;
+        const mates = w.winnerTeam == null ? [] : w.ships.filter((s) => s.team === w.winnerTeam);
+        w.winner = mates.length ? mates.reduce((a, b) => ((b.caps || 0) * 1000 + b.kills > (a.caps || 0) * 1000 + a.kills ? b : a)).id : null;
+      }
     }
 
     /** Coque à 100 % après avoir été touchée : munitions spéciales (missiles, torpilles, frappes, téléguidés) au maximum. */
@@ -502,7 +557,7 @@
         s.regen = 0;
         if (s.alive && s.hp < s.cfg.hp) s.hurt = true;
         if (!s.alive || s.hp >= s.cfg.hp || w.t - s.dmgAt < C.REGEN_DELAY) continue;
-        s.regen = sheltered(s) ? 2 : 1;
+        s.regen = sheltered(s) || inOwnBase(s) ? 2 : 1; // abri d'une île ou base amie
         s.hp = Math.min(s.cfg.hp, s.hp + s.cfg.hp * (s.regen === 2 ? C.REGEN_COVER : C.REGEN) * (S.isHidden(s) ? C.SUB_REGEN_MUL : 1) * dt); // en plongée : réparation bien plus lente
         if (s.hp >= s.cfg.hp && s.hurt) resupply(s); // coque entièrement réparée : les soutes sont remplies
       }
@@ -512,6 +567,7 @@
       w.timeLeft = Math.max(0, w.matchTime - w.t);
 
       if (w.dm) { updateRespawns(); checkDeathmatch(); return; }
+      if (w.ctf) { updateRespawns(); updateCtf(); return; }
       const alive = w.ships.filter((s) => s.alive);
       const teamsAlive = new Set(alive.map((s) => s.team));
       if (teamsAlive.size <= 1) { // une seule équipe (ou un seul joueur) à flot
@@ -531,7 +587,7 @@
         vx: round(s.vx), vy: round(s.vy), w: Math.round(s.w * 1000) / 1000,
         hp: Math.round(s.hp), alive: s.alive, sh: s.shieldUntil > w.t ? 1 : 0, tur: s.tur.map((a) => Math.round(a * 1000) / 1000), depth: Math.round(s.depth * 100) / 100,
       };
-      if (self) { o.cls = s.clsId; o.respawn = s.alive || s.respawnAt == null ? 0 : Math.max(0, Math.round((s.respawnAt - w.t) * 10) / 10); o.next = s.nextCls; o.thr = Math.round(s.thr * 1000) / 1000; o.rud = Math.round(s.rud * 1000) / 1000; o.rel = s.rel.map((r) => Math.round(r * 100) / 100); o.regen = s.regen; o.ammo = s.ammo.slice(); o.wrel = s.wrel.map((r) => Math.round(r * 10) / 10); }
+      if (self) { o.flag = s.flag; o.cls = s.clsId; o.respawn = s.alive || s.respawnAt == null ? 0 : Math.max(0, Math.round((s.respawnAt - w.t) * 10) / 10); o.next = s.nextCls; o.thr = Math.round(s.thr * 1000) / 1000; o.rud = Math.round(s.rud * 1000) / 1000; o.rel = s.rel.map((r) => Math.round(r * 100) / 100); o.regen = s.regen; o.ammo = s.ammo.slice(); o.wrel = s.wrel.map((r) => Math.round(r * 10) / 10); }
       return o;
     };
 
@@ -543,7 +599,7 @@
         const x = e.x ?? e.tx, y = e.y ?? e.ty;
         return U.dist(me.x, me.y, x, y) < 2000 || U.dist(me.x, me.y, e.sx ?? x, e.sy ?? y) < 2000;
       };
-      const events = w.events.filter((e) => e.id > w.cursor[seat] && (e.type === "sink" || e.seat === seat || near(e)));
+      const events = w.events.filter((e) => e.id > w.cursor[seat] && (e.type === "sink" || e.type === "flag" || e.seat === seat || near(e)));
       w.cursor[seat] = w.nextEvent - 1;
       return {
         type: "snap", t: Math.round(w.t * 1000) / 1000, you: seat,
@@ -555,8 +611,9 @@
         proj: w.proj.filter((p) => p.owner === seat || U.dist(me.x, me.y, p.x, p.y) < 1400)
           .map((p) => ({ id: p.id, k: p.k, own: p.owner === seat, x: round(p.x), y: round(p.y), vx: round(p.vx), vy: round(p.vy), h: Math.round(p.h * 100) / 100, lk: p.lockId != null ? 1 : 0 })),
         events, weather: w.weather,
-        board: w.ships.map((s) => ({ name: s.name, cls: s.clsId, alive: s.alive, hp: Math.round(s.hp), kills: s.kills, deaths: s.deaths, team: s.team })),
+        board: w.ships.map((s) => ({ name: s.name, cls: s.clsId, alive: s.alive, hp: Math.round(s.hp), kills: s.kills, deaths: s.deaths, team: s.team, caps: s.caps || 0, flag: s.flag })),
         winner: w.winner, winnerTeam: w.winnerTeam, over: w.over, timeLeft: Math.round(w.timeLeft), dm: w.dm,
+        ctf: w.ctf ? { score: w.ctf.score, flags: w.ctf.flags.map((f) => ({ team: f.team, state: f.state, x: Math.round(f.x), y: Math.round(f.y), by: f.by })) } : null,
       };
     }
 

@@ -90,11 +90,13 @@ function drawBattle(dt) {
     FX.drawProj(ctx, projs, false); // missiles : au-dessus
     FX.drawHigh(ctx);
     Weather.drawWorld(ctx, BATTLE.t);
+    CtfFx.drawWorld(ctx, BATTLE.t);
     if (me.alive) HUD.worldOverlay(me, BATTLE.t);
 
     // --- interface (écran)
     screenSpace(ctx);
     Weather.drawScreen(ctx, me, dt);
+    CtfFx.drawScreen(ctx, me);
     const visible = new Set(ships.map((s) => s.id));
     for (const s of ships) { // nom + coque au-dessus des navires
         if (s.self || !s.alive) continue;
@@ -111,7 +113,7 @@ function drawBattle(dt) {
 
     if (me.alive) BATTLE.pick = null;
     if (!me.alive && !V.over) {
-        if (dmOn()) drawRespawnPanel(me);
+        if (respawnOn()) drawRespawnPanel(me);
         else drawText(ctx, "Ton navire a coulé — la partie continue", SCREEN_WIDTH / 2, 60, 22, [255, 130, 110], 1, true);
         if (button("Quitter", SCREEN_WIDTH - 100, 12, 88, 30)) returnToMenu();
     } else if (!V.over && button("Menu", SCREEN_WIDTH - 100, 12, 88, 30)) returnToMenu();
@@ -140,14 +142,15 @@ function drawRespawnPanel(me) {
 
 function drawEnd() {
     fillRect(ctx, 0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, [0, 0, 0], 0.55);
-    const teams = Boolean(V.init?.teams), dm = dmOn(), won = teams ? V.winnerTeam === teamOf(V.seat) : V.winner === V.seat, draw = V.winner == null;
+    const teams = Boolean(V.init?.teams), dm = dmOn(), ctf = ctfOn(), won = teams ? V.winnerTeam === teamOf(V.seat) : V.winner === V.seat, draw = V.winner == null;
     const cx = SCREEN_WIDTH / 2, y = SCREEN_HEIGHT * 0.22;
+    if (ctf && V.ctf) drawText(ctx, `Bleus ${V.ctf.score[0]} — ${V.ctf.score[1]} Rouges`, cx, y + 36, 22, [255, 215, 90], 1, true);
     drawText(ctx, draw ? "Match nul" : won ? "VICTOIRE" : teams ? "DÉFAITE" : `Victoire de ${V.board[V.winner]?.name}`, cx, y, 44, won ? [255, 215, 90] : ThemeColors.title, 1, true);
     V.board.forEach((b, i) => {
         const yy = y + 60 + i * 30;
         fillRect(ctx, cx - 190, yy - 16, 6, 20, seatColor(i));
         drawText(ctx, `${b.name}  ${Cfg.CLASSES[b.cls].label}${teams ? " · " + ["bleus", "rouges", "verts"][b.team] : ""}`, cx - 176, yy, 18, b.alive ? ThemeColors.title : [150, 150, 150]);
-        drawText(ctx, dm ? `${b.kills} victimes · ${b.deaths ?? 0} morts` : `${b.alive ? Math.round(b.hp) + " pv" : "coulé"}  ${b.kills}✕`, cx + 60, yy, 18, ThemeColors.text);
+        drawText(ctx, ctf ? `${b.caps ?? 0} capt. · ${b.kills}✕ · ${b.deaths ?? 0} morts` : dm ? `${b.kills} victimes · ${b.deaths ?? 0} morts` : `${b.alive ? Math.round(b.hp) + " pv" : "coulé"}  ${b.kills}✕`, cx + 60, yy, 18, ThemeColors.text);
     });
     const by = y + 60 + V.board.length * 30 + 20;
     if (G.isHost) { if (button("Nouvelle partie", cx - 170, by, 160, 40, { primary: true })) G.host.reset(); }

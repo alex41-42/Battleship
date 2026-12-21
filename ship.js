@@ -31,6 +31,7 @@
       rel: cls.turrets.map((_, i) => 0.6 + i * 0.5),           // rechargement restant (s), décalé
       revealUntil: 0, lastHit: null,
       dmgAt: -99, regen: 0,                                    // dernier dégât subi ; état de réparation (0 non, 1 mer, 2 à l'abri)
+      flag: null, slot: 0,                                      // capture du drapeau : équipe du drapeau porté ; rang dans l'équipe
       depth: 0,                                                // 0 = en surface, 1 = plongé (sous-marin)
       ammo: [cls.carrier ? cls.strikes : cls.missiles, cls.torpedoes, cls.guided, cls.asw], wrel: [0, 0, 0, 0], // [missiles | frappes, salves de torpilles, missiles téléguidés] et rechargements
       hurt: false,       // [missiles, salves de torpilles] et leurs rechargements
@@ -125,7 +126,7 @@
     const env = wx ? envAt(wx.list, s.x, s.y, wx.t) : null;
     const storm = env ? env.storm : 0;
     if (c.canDive) s.depth = U.clamp(s.depth + (input.dive ? 1 : -1) * dt / C.DIVE_TIME, 0, 1);
-    const vmax = c.maxSpeed * (1 - C.SUB_SLOW * s.depth) * (1 - C.WEATHER.stormSpeed * storm); // plongé ou en tempête : moins vite
+    const vmax = c.maxSpeed * (1 - C.SUB_SLOW * s.depth) * (1 - C.WEATHER.stormSpeed * storm) * (s.flag != null ? C.CTF.slow : 1); // plongé ou en tempête : moins vite
     // Manette des gaz : continue, comme un télégraphe de machines.
     if (input.thrTarget != null) {
       s.thr += U.clamp(U.clamp(input.thrTarget, REVERSE_MAX, 1) - s.thr, -C.THR_RATE * dt, C.THR_RATE * dt);

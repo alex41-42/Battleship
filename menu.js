@@ -20,7 +20,7 @@ function drawMenu(selectedOption = 0, options = ["Play", "How to play", "Credits
     const logoBottom = drawLogo(SCREEN_HEIGHT * 0.04, SCREEN_HEIGHT * 0.26);
     const titleY = logoBottom + 44;
     drawText(ctx, "Naval Combat", SCREEN_WIDTH * 0.5, titleY, 40, ThemeColors["title"], 1, true);
-    drawText(ctx, "Combat naval en temps réel · 6 navires · 7 classes · 4 modes · météo", SCREEN_WIDTH * 0.5, titleY + 28, 16, ThemeColors["text"], 1, true);
+    drawText(ctx, "Combat naval en temps réel · 8 navires · 7 classes · 6 modes · météo", SCREEN_WIDTH * 0.5, titleY + 28, 16, ThemeColors["text"], 1, true);
 
     const gap = 48;
     const yStart = titleY + 80;
@@ -71,8 +71,10 @@ const HELP_PAGES = [
         "Collision avec une île : dégâts = (vitesse d'impact - 6) x 3,5, soit ~85 PV à 30 u/s et ~140 à pleine vitesse ; le choc ralentit et repousse le navire. Pas de dégâts à petite vitesse, ni sous bouclier de réapparition, ni contre le bord de la carte. Un navire peut couler en s'écrasant.",
     ] },
     { title: "Modes de jeu et réseau", lines: [
-        "L'hôte choisit le mode avec le bouton « Mode » du salon (6 sièges, les libres sont pris par des bots).",
+        "L'hôte choisit le mode avec le bouton « Mode » du salon (8 sièges, 6 en 3v3 et 2v2v2 ; les libres sont pris par des bots). Chacun choisit son nom et, en équipe, son équipe (Auto ou une équipe pas encore complète) avant « Prêt ».",
         "Chacun pour soi : le dernier navire à flot gagne.",
+        "4v4 : deux équipes de quatre (haut contre bas), mêmes règles que le 3v3.",
+        "Capture du drapeau (4v4) : chaque équipe a une base (disque coloré) et un drapeau. Touche le drapeau ennemi (en surface) pour le prendre, ramène-le dans ta base tant que le tien y est, 3 captures ou 15 min. Le porteur est ralenti et visible de tous, partout sur la carte ; coulé, il lâche le drapeau : un allié qui le touche le ramène, sinon il revient seul après 20 s. On réapparaît dans son camp après 8 s ; la base répare vite.",
         "3v3 : bord du haut contre bord du bas. 2v2v2 : trois équipes de deux (bleue, rouge, verte). En équipe : vision et échos radar partagés, alliés toujours visibles, pas de tir ami ; victoire quand il ne reste qu'une équipe.",
         "Deathmatch : chacun pour soi, sans élimination. Coulé, tu choisis un autre navire et tu réapparais après 8 s, protégé 3 s (bulle bleue). Premier à 8 victimes, ou le plus de victimes après 10 min.",
         "Fin du temps (12 min hors deathmatch) : le plus de coque restante l'emporte.",

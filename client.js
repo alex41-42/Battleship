@@ -5,10 +5,12 @@
  *   invité : G.uplink.send(msg)           (liaison WebRTC vers l'hôte)
  */
 const G = {
-    seat: -1, cls: "croiseur",
+    seat: -1, cls: "croiseur", team: null, // team : équipe souhaitée (null = automatique)
+    name: (() => { try { return localStorage.getItem("bn-name") || ""; } catch { return ""; } })(),
     sent: false,      // classe validée, en attente des autres
     lobby: [],        // sièges vus par le salon
     dm: false,       // deathmatch choisi par l'hôte
+    ctf: false, cap: 8, plan: { team: [], slot: [] }, // capture du drapeau ; nombre de sièges ; équipes prévues par le salon
     teams: 0,         // taille d'équipe choisie par l'hôte (0 = chacun pour soi, 3 = 3v3, 2 = 2v2v2)
     host: null, uplink: null, isHost: false, online: false,
     code: null, netError: "", // code de salle (hôte en ligne)
@@ -19,7 +21,7 @@ function notify(text) { G.notice = text; G.noticeAt = performance.now(); }
 
 /** Remet la session à zéro (retour au menu). */
 function resetClient() {
-    Object.assign(G, { seat: -1, sent: false, lobby: [], teams: 0, dm: false, host: null, uplink: null, isHost: false, online: false, code: null, netError: "" });
+    Object.assign(G, { seat: -1, sent: false, lobby: [], teams: 0, dm: false, ctf: false, team: null, plan: { team: [], slot: [] }, host: null, uplink: null, isHost: false, online: false, code: null, netError: "" });
     V.seat = -1;
     viewReset();
     camReset();
@@ -34,7 +36,10 @@ function clientReceive(msg) {
     if (msg.type === "seat") {
         G.seat = V.seat = msg.seat;
     } else if (msg.type === "lobby") {
-        G.lobby = msg.seats; G.teams = Number(msg.teams) || 0; G.dm = Boolean(msg.dm);
+        const modeKey = `${msg.teams}|${Boolean(msg.dm)}|${Boolean(msg.ctf)}`;
+        if (G.modeKey !== modeKey) { G.modeKey = modeKey; G.team = null; if (G.sent && !V.init) G.sent = false; } // nouveau mode : choix d'équipe à refaire
+        G.lobby = msg.seats; G.teams = Number(msg.teams) || 0; G.dm = Boolean(msg.dm); G.ctf = Boolean(msg.ctf); G.cap = msg.cap || 8;
+        G.plan = lobbyPlan(G.lobby, G.teams, G.cap);
         if (V.init) { // l'hôte relance une partie : retour au salon
             viewReset(); camReset();
             G.sent = false;

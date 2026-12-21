@@ -99,6 +99,8 @@ const FX = (() => {
             if (e.seat === ctxInfo.me) cam.shake = Math.max(cam.shake, 10 + e.dmg * 0.1);
         } else if (e.type === "resupply") { // coque réparée : soutes pleines
             if (e.seat === ctxInfo.me) { notify("Coque réparée : munitions réapprovisionnées"); Sound.select(); }
+        } else if (e.type === "flag") { // drapeau pris / lâché / ramené / capturé : annonce et jingle
+            notify(flagText(e)); Sound.flag(e.what);
         } else if (e.type === "weather") {
             notify(e.k === "storm" ? "Une tempête se forme à proximité" : "Un banc de brouillard se forme à proximité");
         } else if (e.type === "crash") { // choc contre une île

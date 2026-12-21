@@ -8,8 +8,9 @@
 const Cfg = BN.Config;
 const U = BN.Util;
 const WORLD = Cfg.WORLD;
-const PLAYER_COLORS = [[90, 160, 255], [240, 100, 100], [90, 215, 140], [240, 205, 90], [200, 130, 255], [255, 150, 200]]; // un par siège
+const PLAYER_COLORS = [[90, 160, 255], [240, 100, 100], [90, 215, 140], [240, 205, 90], [200, 130, 255], [255, 150, 200], [255, 160, 70], [120, 220, 230]]; // un par siège
 const CORNER_NAMES = ["en haut à gauche", "en haut au milieu", "en haut à droite", "en bas à droite", "en bas au milieu", "en bas à gauche"];
+const nameEdit = { on: false }; // saisie du nom dans le salon (touches captées par le clavier global)
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
 const min = Math.min;
@@ -39,6 +40,12 @@ let spacePressedAt = -1e9; // pour « verrouiller » un tir très bref jusqu'au 
 document.addEventListener("keydown", (e) => {
     Sound.unlock(); // le navigateur n'autorise le son qu'après un geste de l'utilisateur
     if (overlayOpen || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (nameEdit.on) { // saisie du nom : tout est capté, rien n'arrive au jeu
+        if (e.key === "Backspace") G.name = G.name.slice(0, -1);
+        else if (e.key === "Enter" || e.key === "Escape") nameEdit.on = false;
+        else if (e.key.length === 1 && G.name.length < 14 && /[\p{L}\p{N} _.\-]/u.test(e.key)) G.name += e.key;
+        e.preventDefault(); return;
+    }
     keys[e.key] = keys[e.key.toLowerCase()] = keys[e.code] = true;
     if (!e.repeat) {
         pressed.add(e.key);

@@ -78,12 +78,23 @@
   const WORLD = 6000; // 6 joueurs : carte agrandie (5000 à 4 joueurs)
   const M = 520; // distance des points de départ aux bords
   /** 6 départs : 4 coins + milieu des bords haut et bas, cap vers le centre. Siège 0 haut-gauche, puis sens horaire. */
-  const SPAWNS = [[M, M], [WORLD / 2, M], [WORLD - M, M], [WORLD - M, WORLD - M], [WORLD / 2, WORLD - M], [M, WORLD - M]].map(([x, y]) => ({
-    x, y, h: Math.atan2(WORLD / 2 - y, WORLD / 2 - x),
-  }));
+  const toSpawn = ([x, y]) => ({ x, y, h: Math.atan2(WORLD / 2 - y, WORLD / 2 - x) });
+  /** 8 départs (chacun pour soi, deathmatch) : 4 coins + milieu des 4 bords, sens horaire depuis le haut-gauche. */
+  const SPAWNS = [[M, M], [WORLD / 2, M], [WORLD - M, M], [WORLD - M, WORLD / 2], [WORLD - M, WORLD - M], [WORLD / 2, WORLD - M], [M, WORLD - M], [M, WORLD / 2]].map(toSpawn);
+  /** 6 départs (2v2v2) : 4 coins + milieu des bords haut et bas. */
+  const SPAWNS6 = [[M, M], [WORLD / 2, M], [WORLD - M, M], [WORLD - M, WORLD - M], [WORLD / 2, WORLD - M], [M, WORLD - M]].map(toSpawn);
+  /** Départ d'un joueur en équipe : 2 équipes = deux rangées (haut / bas), 3 équipes = paires du pourtour. */
+  function teamSpawn(nTeams, size, team, idx) {
+    if (nTeams === 3) return SPAWNS6[(team * 2 + idx) % 6];
+    const y = team === 0 ? M : WORLD - M, x = size <= 1 ? WORLD / 2 : M + (WORLD - 2 * M) * idx / (size - 1);
+    return toSpawn([x, y]);
+  }
+  /** Capture du drapeau : une base par équipe (haut / bas), drapeau au centre de la base. */
+  const BASES = [{ x: WORLD / 2, y: 1300, r: 300 }, { x: WORLD / 2, y: WORLD - 1300, r: 300 }];
 
   BN.Config = Object.freeze({
-    WORLD, PLAYERS: 6, TEAM_SIZE: 3, SPAWNS,
+    WORLD, PLAYERS: 8, TEAM_SIZE: 3, SPAWNS, SPAWNS6, teamSpawn, BASES,
+    CTF: { toWin: 3, time: 900, pick: 120, capture: 230, returnTime: 20, slow: 0.88, respawn: 8 }, // pick : rayon de prise/retour du drapeau ; capture : rayon de dépôt
     TICK: 30,              // pas de simulation (Hz)
     SNAP_HZ: 20,           // fréquence d'envoi des instantanés (Hz)
     // Missile : guidé s'il a un écho identifié ; explose au contact d'un navire en surface ou en fin de course.

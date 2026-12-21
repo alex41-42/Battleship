@@ -49,6 +49,23 @@
     return out;
   }
 
+  /** Objectif d'un bot en capture du drapeau : porteur → rentre ; rang 3 → défend ; les autres attaquent. */
+  function ctfGoal(w, ship, mem, now) {
+    const F = w.ctf, mine = F.flags[ship.team], theirs = F.flags[1 - ship.team], base = F.bases[ship.team];
+    if (ship.flag != null) mem.laneDone = false;
+    if (ship.flag != null) return mine.state === "home" ? base : { x: base.x, y: base.y + (ship.team === 0 ? 260 : -260) }; // drapeau chez soi : on le dépose ; sinon on attend près de la base
+    if (ship.slot % 4 !== 3) { // attaquant (3 sur 4)
+      if (theirs.state === "carried") return { x: base.x, y: base.y }; // un équipier l'a : on protège le retour
+      const lane = [900, 5100, 3000][ship.slot % 3], eb = F.bases[1 - ship.team]; // chaque attaquant passe par une voie différente (évite la mêlée du centre)
+      if (!mem.laneDone && U.dist(ship.x, ship.y, lane, eb.y + (ship.team === 0 ? -900 : 900)) > 500) return { x: lane, y: eb.y + (ship.team === 0 ? -900 : 900) };
+      mem.laneDone = true;
+      return { x: theirs.x, y: theirs.y };
+    }
+    if (mine.state !== "home") return { x: mine.x, y: mine.y }; // défenseur : poursuit le voleur ou ramène le drapeau lâché
+    const a = now * 0.12 + ship.slot; // patrouille autour de la base
+    return { x: base.x + Math.cos(a) * 380, y: base.y + Math.sin(a) * 380 };
+  }
+
   /** Point à viser pour toucher une cible mobile (l'obus met du temps à arriver). */
   function leadPoint(ship, t, speed = C.SHELL_SPEED, mem = null) {
     const k = mem ? 1 + U.gauss(mem.rand) * C.BOT.leadErr * (1 - mem.skill) * 2 : 1; // anticipation imparfaite
@@ -179,6 +196,12 @@
     }
 
     if (c.carrier) ({ desired, thr, aim, fire, wpn } = carrierBrain(w, ship, mem, now, cands));
+
+    // --- capture du drapeau : le déplacement suit l'objectif (le tir reste libre contre ce qui est à portée)
+    if (w.ctf && !c.carrier) {
+      const g = ctfGoal(w, ship, mem, now);
+      if (g) { desired = Math.atan2(g.y - ship.y, g.x - ship.x); thr = U.dist(ship.x, ship.y, g.x, g.y) < 120 ? 0.4 : 1; }
+    }
 
     // --- frappe aérienne annoncée sur nous : on quitte la zone (l'impact arrive après STRIKE.delay s)
     const inc = w.strikes.find((k) => w.ships[k.owner].team !== ship.team && k.tHit - w.t < 3 && U.dist(ship.x, ship.y, k.x, k.y) < k.radius + 130); // réagit tard : les 2 premières secondes d'alerte lui échappent

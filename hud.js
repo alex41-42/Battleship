@@ -51,6 +51,15 @@ const HUD = (() => {
         }
         ctx.strokeStyle = "rgba(150,255,180,0.95)"; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.stroke();
+        // drapeaux (au sol, à la base ou portés) : toujours sur le radar, collés au bord s'ils sont hors portée
+        for (const f of V.ctf?.flags || []) {
+            let dx = (f.x - me.x) * k, dy = (f.y - me.y) * k; const m = Math.hypot(dx, dy), lim = R - 7;
+            if (m > lim) { dx *= lim / m; dy *= lim / m; }
+            const c = TEAM_COLORS[f.team][0].join(",");
+            ctx.fillStyle = `rgb(${c})`; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(cx + dx - 4, cy + dy + 6); ctx.lineTo(cx + dx - 4, cy + dy - 6); ctx.lineTo(cx + dx + 6, cy + dy - 3); ctx.lineTo(cx + dx - 4, cy + dy); ctx.closePath(); ctx.fill();
+            if (f.state === "carried") { ctx.beginPath(); ctx.arc(cx + dx, cy + dy, 9 + 2 * Math.sin(performance.now() / 150), 0, 6.3); ctx.stroke(); }
+        }
         // échos
         const t = performance.now() / 1000;
         for (const c of V.radar.contacts) {
@@ -165,7 +174,7 @@ const HUD = (() => {
         ctx.strokeStyle = "rgba(120,200,255,0.6)"; ctx.lineWidth = 1.5; ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.s - 1, r.s - 1);
         ctx.fillStyle = "rgba(110,150,110,0.85)";
         for (const o of V.world.islands) { ctx.beginPath(); ctx.arc(X(o.x), Y(o.y), Math.max(2, o.r * k), 0, 6.3); ctx.fill(); }
-        Weather.drawMap(ctx, X, Y, k);
+        Weather.drawMap(ctx, X, Y, k); CtfFx.drawMap(ctx, X, Y, k);
         for (const kk of FX.pendingStrikes()) { // frappes annoncées
             ctx.strokeStyle = "rgba(255,110,70,0.95)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X(kk.x), Y(kk.y), Math.max(4, kk.r * k) * (0.6 + 0.4 * (1 - kk.age / kk.life)), 0, 6.3); ctx.stroke();
         }
@@ -297,14 +306,14 @@ const HUD = (() => {
     function board() {
         const x = 12, y = 12, w = 230, rowH = 22;
         fillRect(ctx, x, y, w, 28 + V.board.length * rowH + (dmOn() ? 22 : 0), [10, 14, 22], 0.6);
-        if (V.init?.teams || dmOn()) { ctx.font = "14px courier"; drawText(ctx, modeLabel(), x + w - 8 - ctx.measureText(modeLabel()).width, y + 19, 14, [255, 215, 90]); }
+        if (V.init?.teams || dmOn() || ctfOn()) { ctx.font = "14px courier"; const ml = ctfOn() ? "drapeau" : modeLabel(); drawText(ctx, ml, x + w - 8 - ctx.measureText(ml).width, y + 19, 14, [255, 215, 90]); }
         const left = Math.max(0, V.timeLeft), mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, "0");
         drawText(ctx, `Temps ${mm}:${ss}`, x + 8, y + 19, 14, ThemeColors.title);
         V.board.forEach((b, i) => {
             const yy = y + 28 + i * rowH;
             fillRect(ctx, x + 8, yy + 4, 4, 14, seatColor(i));
             const alive = b.alive;
-            drawText(ctx, `${b.name.slice(0, 12)}${i === V.seat ? " ★" : ""}`, x + 18, yy + 15, 12, alive ? ThemeColors.title : [140, 140, 140], alive ? 1 : 0.6);
+            drawText(ctx, `${b.name.slice(0, 12)}${i === V.seat ? " ★" : ""}${b.flag != null ? " ⚑" : ""}`, x + 18, yy + 15, 12, alive ? ThemeColors.title : [140, 140, 140], alive ? 1 : 0.6);
             if (alive) bar(x + 128, yy + 6, 60, 8, b.hp / Cfg.CLASSES[b.cls].hp, "#4cc46a");
             else drawText(ctx, "coulé", x + 128, yy + 15, 12, [220, 110, 100]);
             drawText(ctx, `${b.kills}✕`, x + 196, yy + 15, 12, ThemeColors.text);
