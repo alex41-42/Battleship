@@ -33,7 +33,7 @@
       dmgAt: -99, regen: 0,                                    // dernier dégât subi ; état de réparation (0 non, 1 mer, 2 à l'abri)
       flag: null, slot: 0,                                      // capture du drapeau : équipe du drapeau porté ; rang dans l'équipe
       depth: 0,                                                // 0 = en surface, 1 = plongé (sous-marin)
-      ammo: [cls.carrier ? cls.strikes : cls.missiles, cls.torpedoes, cls.guided, cls.asw], wrel: [0, 0, 0, 0], // [missiles | frappes, salves de torpilles, missiles téléguidés] et rechargements
+      ammo: [cls.carrier ? cls.strikes : cls.missiles, cls.torpedoes, cls.guided, cls.asw], wrel: [0, 0, 0, 0], dep: cls.deploy.slice(), drel: 0, // [missiles | frappes, salves de torpilles, missiles téléguidés] et rechargements
       hurt: false,       // [missiles, salves de torpilles] et leurs rechargements
       input: { u: false, d: false, l: false, r: false, aim: null, fire: false, wpn: 0, dive: false },
       radar: { a: 0, contacts: new Map() },

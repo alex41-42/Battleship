@@ -77,11 +77,23 @@ Classe `porteavions` : 1800 PV, 18 nœuds max, canons faibles (22 dégâts), auc
 - **Bots** : le porteur rentre, 1 équipier sur 4 défend, les autres attaquent par des voies différentes (`ctfGoal` dans bot.js) ; ils tirent librement en route.
 - Affichage : `ctffx.js` (bases, drapeaux, score, flèches, carte du porte-avions), événements `flag` globaux. Tests : `tests/t_ctf.js`.
 
+## Équipements déposables (R T F G)
+- Stocks (`deploy` dans `ARMS`) = mine de surface, mine anti-sous-marine, radar portatif, tourelle : **[1,1,1,1] pour toutes les classes** (sous-marin compris, qui dépose même plongé), furtif [4,3,2,2], éclaireur [3,2,3,1], porte-avions [4,4,2,3]. Réglages dans `Config.DEPLOY` (armement 3 s, rayons, dégâts, portées, durées de vie, 6 pièces max par type et par propriétaire, 1,5 s entre deux dépôts, dépôt possible en plongée).
+- Moteur (`world.js`) : `w.objs`, `w.deploy(ship, k)`, `updateObjs`. Mines : déclenchées par un ennemi (hors alliés et propriétaire) sous le seuil de la coque ; mine de surface = navires en surface, mine A-SM = ships à `depth > 0.3` (via `areaDamage(..., "sub")`). Radar : ajoute les navires de surface ennemis à portée à la perception (partagée en équipe). Tourelle : tire des obus avec avance sur la cible. Explosions ennemies abîment radars et tourelles.
+- Réseau : message `input` avec `dseq` (numéro d'ordre) et `dk` (type) ; l'hôte ne dépose qu'une fois par numéro. L'instantané transporte `objs` (les ennemis ne voient un objet que de près : `seen`) et `self.dep`.
+- Bots : mines quand un ennemi est proche, tourelle quand blessés, radar au calme. Tests : `tests/t_deploy.js`.
+- Interface : barre de vie, boutons d'armes et boutons d'équipements partagent la même largeur (`HUD.panel`), calée entre le radar et la carte du porte-avions : plus de débordement, texte réduit au besoin.
+
 ## Radar
 Balayage de 3,5 s/tour, nord en haut. Une cible n'est « pingée » que quand le faisceau la croise : écho `?` (1) → classe + vitesse (2) → position fiable (3), puis l'écho s'estompe (9 s). Vue directe 900 u. Tirer te trahit à 1800 u pendant 3,5 s.
 
 ## Sons
-`audio.js` (objet global `Sound`) synthétise tous les effets avec Web Audio : aucun fichier audio. Tirs, impacts, plouf, explosions, missiles et torpilles, frappes (sirène, avions, bombes), naufrage, bip radar, plongée, moteur continu, clics d'interface, jingle de fin. Volume et panoramique dépendent de la distance au navire du joueur ; 28 voix max. Le navigateur exige un premier clic ou une touche avant de jouer du son. `M` coupe le son.
+`audio.js` (objet global `Sound`) synthétise tout avec Web Audio : aucun fichier audio.
+- **Chaîne** : voix → balance → `master` → filtre « sous l'eau » → compresseur (pas de saturation quand tout explose) ; envoi vers une **réverbération** synthétique (réponse impulsionnelle générée). Plus un son est loin, plus il est faible, **sourd** (filtre) et **réverbéré**.
+- **Armes** : canons en couches (claquement, souffle, coup sourd, grondement), impacts avec résonance métallique, explosions avec éclat, débris et roulement, torpilles, missiles, frappes (sirène, avions, bombes), mines, tourelles déposées, naufrage (bulles, gémissement de coque).
+- **Ambiance** : houle et vent en continu (plus forts en tempête, étouffés dans le brouillard), pluie et tonnerre sous l'orage, corne de brume en entrant dans le brouillard.
+- **Navire** : moteur à deux oscillateurs et battement d'hélice qui accélère avec la vitesse ; plongée (remous + bulles) et remontée (jet d'air) ; **sous l'eau tout est étouffé** ; alarme de coque sous 25 % ; ping de radar et de sonar.
+- **Interface** : clics, sélection, fanfare de drapeau (cuivres), jingle de fin réverbéré. Touche `M` : son coupé. 40 voix max ; le navigateur exige un premier clic ou une touche avant de jouer du son.
 
 ## Architecture (moteur sans DOM, testable sous Node)
 - `util.js`, `config.js` — maths, tous les réglages.
@@ -115,7 +127,7 @@ Balayage de 3,5 s/tour, nord en haut. Une cible n'est « pingée » que quand le
 ## Limites connues
 - L'onglet de l'hôte doit rester visible : un onglet en arrière-plan ralentit son minuteur et la partie.
 - Équilibrage mesuré avec des bots (160 parties à 6) : victoires de ~12 % (porte-avions) à ~22 % (croiseur, sous-marin) selon la classe, durée moyenne ~7 min en chacun pour soi ; les bots exploitent moins bien le porte-avions et le sous-marin qu'un humain.
-- Testé sous Chromium (solo, 4 pages WebRTC via un serveur PeerJS local, salle pleine, mauvais code, départ d'un invité, nouvelle partie, départ de l'hôte). Le deathmatch et les armes guidées n'ont été testés en réseau que via le moteur hôte (pas à travers un vrai lien WebRTC à 6). **Le serveur public PeerJS n'a pas pu être testé depuis mon environnement** : s'il est indisponible, le salon affiche « Serveur de mise en relation injoignable ». Pas testé sur Safari/Firefox. Les sons n'ont pas pu être écoutés (seulement vérifiés : signal non vide, sans valeur invalide).
+- Testé sous Chromium (solo, 4 pages WebRTC via un serveur PeerJS local, salle pleine, mauvais code, départ d'un invité, nouvelle partie, départ de l'hôte). Le deathmatch et les armes guidées n'ont été testés en réseau que via le moteur hôte (pas à travers un vrai lien WebRTC à 6). **Le serveur public PeerJS n'a pas pu être testé depuis mon environnement** : s'il est indisponible, le salon affiche « Serveur de mise en relation injoignable ». Pas testé sur Safari/Firefox. Les sons n'ont pas pu être écoutés (seulement rendus hors ligne : tous les effets produisent un signal, aucune erreur, pic à 0,66 sans saturation).
 
 ## Tests
 `node tests/t_phys.js`, `t_world.js`, `t_host.js`, `t_arms.js`, `t_teams.js`, `t_dm.js`, `t_carrier.js`, `t_guided.js`. Simulations de bots : `node tests/sim_naval.js .. <graine> <parties>` (variables `TEAMS=3` ou `TEAMS=2` pour les équipes, `DM=1` pour le deathmatch). Les scripts attendent le dossier du jeu ; lance-les depuis la racine ou adapte le chemin.

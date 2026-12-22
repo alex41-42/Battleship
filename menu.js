@@ -64,6 +64,11 @@ const HELP_PAGES = [
         "Stock : 3 pour le destroyer, 1 pour toutes les autres classes (recharge 7 s, dégâts 170, rayon 110, portée 2400). Le brouillard et la tempête réduisent sa portée d'accrochage. Réapprovisionnée avec le reste quand la coque est réparée à 100 %.",
         "Sous-marins : plongé, la réparation de coque est environ 3 fois plus lente (x0,35) ; remonte en surface pour te soigner vite.",
     ] },
+    { title: "Équipements déposables", lines: [
+        "Tous les navires, sous-marins compris (même plongés), en ont un de chaque ; le furtif (4 mines de surface, 3 anti-sous-marines, 2 radars, 2 tourelles), l'éclaireur (3 / 2 / 3 / 1) et le porte-avions (4 / 4 / 2 / 3) en ont davantage. Touches R, T, F, G ou boutons de la rangée du haut ; on dépose derrière soi, en surface, une pièce toutes les 1,5 s. Réapprovisionnés avec les munitions quand la coque est réparée à 100 %.",
+        "R · Mine de surface : s'arme en 3 s puis explose (230 dégâts, rayon 170) sous un navire ennemi en surface. T · Mine anti-sous-marine : même principe mais ne vise que les sous-marins plongés (280 dégâts). Invisibles aux ennemis au-delà de ~260 u ; les alliés ne les déclenchent pas.",
+        "F · Radar portatif : l'équipe voit tous les navires de surface ennemis dans 1300 u autour (pas les plongés), 240 s. G · Tourelle : tire seule sur l'ennemi le plus proche à 750 u (16 dégâts, 160 s). Radars et tourelles se détruisent avec des explosions ennemies.",
+    ] },
     { title: "Météo et collisions", lines: [
         "Événements météo : toutes les ~30 s un brouillard ou une tempête se forme quelque part et dérive lentement (70 à 110 s). Ils apparaissent sur la mini-carte du porte-avions.",
         "Brouillard : la vue directe et le sonar sont réduits (jusqu'à -65 % / -50 %) pour qui est dedans, ou pour une cible qui s'y cache. Le radar n'est pas touché.",

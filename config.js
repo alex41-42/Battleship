@@ -68,12 +68,12 @@
     destroyer: { missiles: 4, torpedoes: 3, guided: 2, asw: 3, sonar: 1300 },
     croiseur: { missiles: 6, torpedoes: 2, guided: 2, asw: 1, sonar: 900 },
     cuirasse: { missiles: 3, torpedoes: 1, guided: 2, asw: 1, sonar: 650 },
-    eclaireur: { missiles: 3, torpedoes: 1, guided: 1, asw: 1, sonar: 1100 },
-    furtif: { missiles: 4, torpedoes: 2, guided: 2, asw: 1, sonar: 900 },
+    eclaireur: { deploy: [3, 2, 3, 1], missiles: 3, torpedoes: 1, guided: 1, asw: 1, sonar: 1100 },
+    furtif: { deploy: [4, 3, 2, 2], missiles: 4, torpedoes: 2, guided: 2, asw: 1, sonar: 900 },
     sousmarin: { missiles: 2, torpedoes: 5, guided: 2, asw: 1, sonar: 900, canDive: true },
-    porteavions: { missiles: 0, torpedoes: 0, strikes: 8, guided: 6, asw: 1, sonar: 500 }, // pas de missiles ni de torpilles : la frappe aérienne prend la touche 2
+    porteavions: { deploy: [4, 4, 2, 3], missiles: 0, torpedoes: 0, strikes: 8, guided: 6, asw: 1, sonar: 500 }, // pas de missiles ni de torpilles : la frappe aérienne prend la touche 2
   };
-  for (const id in ARMS) Object.assign(CLASSES[id], { canDive: false, guided: 0, asw: 0 }, ARMS[id]);
+  for (const id in ARMS) Object.assign(CLASSES[id], { canDive: false, guided: 0, asw: 0, deploy: [1, 1, 1, 1] }, ARMS[id]);
 
   const WORLD = 6000; // 6 joueurs : carte agrandie (5000 à 4 joueurs)
   const M = 520; // distance des points de départ aux bords
@@ -111,6 +111,14 @@
     // Torpille téléguidée (tous les navires sauf le porte-avions, qui a le missile GUIDED) : sous l'eau, donc tirable en plongée pour le sous-marin, touche tout navire (même plongé), s'écrase sur les îles.
     // Torpille anti-sous-marine : se dirige seule vers le sous-marin ennemi le plus proche (plongé ou non), ignore les navires de surface
     ASW: { speed: 420, turnRate: 2.0, range: 2400, lock: 1500, dmg: 170, radius: 110, reload: 7 },
+    // Équipements déposables (touches R T F G) : mine de surface, mine anti-sous-marine, radar portatif, tourelle. Stocks : ARMS.deploy
+    DEPLOY: {
+      reload: 1.5, max: 6,                                                   // délai entre deux dépôts ; maximum par type et par propriétaire
+      mineS: { trigger: 60, radius: 170, dmg: 230, arm: 3, life: 420, seen: 260 },  // seen : distance à laquelle un ennemi la voit
+      mineA: { trigger: 70, radius: 185, dmg: 280, arm: 3, life: 420, seen: 260 },
+      radar: { range: 1300, life: 240, hp: 150, seen: 500 },
+      turret: { range: 750, dmg: 16, reload: 0.6, spread: 0.035, life: 160, hp: 220, seen: 550 },
+    },
     SUB_REGEN_MUL: 0.35, // un sous-marin plongé se répare bien plus lentement
     GUIDED_TORP: { speed: 700, turnRate: 2.2, range: 3000, dmg: 150, radius: 120, reload: 9 },
     TORPEDO: { speed: 80, range: 1800, dmg: 240, radius: 170, arm: 2.0, reload: 6, fan: 0.1, count: 3 },

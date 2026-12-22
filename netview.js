@@ -21,7 +21,7 @@ const nowSec = () => performance.now() / 1000;
 
 function viewReset() {
     Object.assign(V, { init: null, me: null, world: null, radar: { a: 0, contacts: [] }, board: [], over: false, winner: null,
-        timeLeft: 0, snapT: 0, offset: null, lastEvent: 0, acc: 0, feed: [], got: false, ctf: null, proj: { list: [], at: 0 } });
+        timeLeft: 0, snapT: 0, offset: null, lastEvent: 0, acc: 0, feed: [], got: false, ctf: null, objs: [], proj: { list: [], at: 0 } });
     V.others.clear(); V.pings.clear(); V.endPlayed = false;
     FX.reset();
 }
@@ -71,7 +71,7 @@ function viewOnSnap(m) {
         me.vx += (s.vx - me.vx) * k; me.vy += (s.vy - me.vy) * k; me.w += (s.w - me.w) * k;
         me.thr += (s.thr - me.thr) * k; me.rud += (s.rud - me.rud) * k;
     }
-    me.flag = s.flag ?? null;
+    me.flag = s.flag ?? null; me.dep = s.dep || [0, 0, 0, 0]; me.drel = s.drel || 0;
     me.hp = s.hp; me.alive = s.alive; me.shield = s.sh; me.respawn = s.respawn ?? 0; me.next = s.next;
     me.rel = s.rel.slice();
     me.ammo = s.ammo; me.wrel = s.wrel; me.regen = s.regen;                       // munitions : l'hôte fait foi
@@ -100,7 +100,7 @@ function viewOnSnap(m) {
         if (prev === undefined || at > prev + 0.5) { V.pings.set(c.id, at); Sound.ping(c.lock); }
     }
     V.weather = m.weather || []; V.simT = m.t;
-    V.ctf = m.ctf || null;
+    V.ctf = m.ctf || null; V.objs = m.objs || [];
     V.radar = m.radar; V.over = m.over; V.winner = m.winner; V.timeLeft = m.timeLeft;
 
     // --- événements (dédoublonnés par identifiant)

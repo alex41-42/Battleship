@@ -93,7 +93,11 @@
         if (!world.setRespawnClass(i, msg.cls)) return;
       } else if (msg.type === "input" && world) {
         const ship = world.ships[i];
-        if (ship && !ship.bot) ship.input = sanitizeInput(msg);
+        if (ship && !ship.bot) {
+          ship.input = sanitizeInput(msg);
+          const seat = seats[i]; // dépôt d'équipement : un seul par numéro d'ordre reçu (les rafales de messages ne le répètent pas)
+          if (Number.isInteger(msg.dseq) && msg.dseq !== seat.lastDseq) { seat.lastDseq = msg.dseq; if (msg.dk != null) world.deploy(ship, msg.dk); }
+        }
       }
     }
 

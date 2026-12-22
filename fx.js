@@ -99,6 +99,11 @@ const FX = (() => {
             if (e.seat === ctxInfo.me) cam.shake = Math.max(cam.shake, 10 + e.dmg * 0.1);
         } else if (e.type === "resupply") { // coque réparée : soutes pleines
             if (e.seat === ctxInfo.me) { notify("Coque réparée : munitions réapprovisionnées"); Sound.select(); }
+        } else if (e.type === "deploy") {
+            Sound.deploy(e.x, e.y, e.seat === ctxInfo.me); splash(e.x, e.y);
+        } else if (e.type === "tshot") { // tourelle posée : obus + petite flamme
+            ObjFx.aimTurret(e.oid, Math.atan2(e.ty - e.sy, e.tx - e.sx)); shell(e);
+            Sound.turretShot(e.sx, e.sy); muzzleFlash(e.sx, e.sy, Math.atan2(e.ty - e.sy, e.tx - e.sx));
         } else if (e.type === "flag") { // drapeau pris / lâché / ramené / capturé : annonce et jingle
             notify(flagText(e)); Sound.flag(e.what);
         } else if (e.type === "weather") {
@@ -124,6 +129,9 @@ const FX = (() => {
             if (e.k === "s") { // chapelet de bombes
                 for (let i = 0; i < 9; i++) explosion(e.x + R(-e.r * 0.75, e.r * 0.75), e.y + R(-e.r * 0.75, e.r * 0.75), 0.9 + Math.random() * 0.6);
                 Sound.bombs(e.x, e.y); cam.shake = Math.max(cam.shake, Math.hypot(e.x - ctxInfo.me_x, e.y - ctxInfo.me_y) < 500 ? 14 : 0);
+            } else if (e.k === "mn") { // mine : gerbe d'eau et flamme
+                explosion(e.x, e.y, 1.3); splash(e.x, e.y, 3); Sound.mine(e.x, e.y);
+                rings.push({ x: e.x, y: e.y, age: 0, life: 1.2, r0: 10, r1: Math.max(60, e.r * 0.9), col: [255, 220, 160] });
             } else if (e.k === "m" || e.k === "g") { explosion(e.x, e.y, e.k === "g" ? 1.6 : 2); Sound.explosion(e.x, e.y, 1.3); }
             else { // torpille : colonne d'eau
                 Sound.torpedoBoom(e.x, e.y);

@@ -27,7 +27,11 @@ function readInput() {
     const onMap = HUD.mapPoint(mouseX, mouseY, V.me);
     let aim = { x: Math.round(w.x), y: Math.round(w.y) }, shoot = fire;
     if (onMap) { aim = onMap; shoot = mouseDown || now - mouseDownAt < 120; if (shoot) BATTLE.wpn = 1; }
+    // équipements déposables : R mine de surface, T mine anti-sous-marine, F radar portatif, G tourelle
+    const dk = ["r", "t", "f", "g"].findIndex((c) => pressed.has(c));
+    if (dk >= 0 && V.me.cfg.deploy.some((n) => n > 0)) { BATTLE.dseq = (BATTLE.dseq || 0) + 1; BATTLE.dk = dk; }
     return {
+        dseq: BATTLE.dseq || 0, dk: BATTLE.dk ?? null,
         wpn: BATTLE.wpn, dive: BATTLE.dive,
         u: k("w", "z", "arrowup"), d: k("s", "arrowdown"), l: k("a", "q", "arrowleft"), r: k("d", "arrowright"),
         aim, fire: shoot,
@@ -36,7 +40,7 @@ function readInput() {
 
 function sendInput(inp) {
     const now = performance.now();
-    const key = `${+inp.u}${+inp.d}${+inp.l}${+inp.r}${+inp.fire}${inp.wpn}${+inp.dive}`;
+    const key = `${+inp.u}${+inp.d}${+inp.l}${+inp.r}${+inp.fire}${inp.wpn}${+inp.dive}${inp.dseq}`;
     if (now - BATTLE.lastSend < 33 && key === BATTLE.lastKey) return;
     BATTLE.lastSend = now; BATTLE.lastKey = key;
     clientSend({ type: "input", ...inp });
@@ -58,7 +62,12 @@ function drawBattle(dt) {
     Sound.setListener(me.x, me.y);
     Sound.engine(Math.min(1, Math.hypot(me.vx, me.vy) / me.cfg.maxSpeed), me.alive && !V.over);
     if (BATTLE.wpn !== BATTLE.lastWpn) { if (BATTLE.lastWpn != null) Sound.select(); BATTLE.lastWpn = BATTLE.wpn; }
-    if (BATTLE.dive !== BATTLE.lastDive) { if (BATTLE.lastDive != null) Sound.dive(); BATTLE.lastDive = BATTLE.dive; }
+    if (BATTLE.dive !== BATTLE.lastDive) { if (BATTLE.lastDive != null) (BATTLE.dive ? Sound.dive() : Sound.surface()); BATTLE.lastDive = BATTLE.dive; }
+    const wx = Weather.here(me); // ambiance : houle, vent, pluie ; étouffement sous l'eau ; corne de brume ; alarme de coque
+    Sound.ambient(wx.storm, wx.fog); Sound.depth(me.alive ? me.depth : 0);
+    if (wx.fog > 0.5 && !BATTLE.inFog) Sound.foghorn();
+    BATTLE.inFog = wx.fog > 0.5;
+    if (me.alive && !V.over && me.hp < me.cfg.hp * 0.25) Sound.alarm();
 
     // --- caméra : le porte-avions peut dézoomer jusqu'à voir toute la carte
     cam.minZoom = me.cfg.carrier ? Math.min(0.4, Math.min(SCREEN_WIDTH, SCREEN_HEIGHT) / WORLD) : 0.4;
@@ -91,6 +100,7 @@ function drawBattle(dt) {
     FX.drawHigh(ctx);
     Weather.drawWorld(ctx, BATTLE.t);
     CtfFx.drawWorld(ctx, BATTLE.t);
+    ObjFx.drawWorld(ctx, BATTLE.t);
     if (me.alive) HUD.worldOverlay(me, BATTLE.t);
 
     // --- interface (écran)

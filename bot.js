@@ -55,10 +55,13 @@
     if (ship.flag != null) mem.laneDone = false;
     if (ship.flag != null) return mine.state === "home" ? base : { x: base.x, y: base.y + (ship.team === 0 ? 260 : -260) }; // drapeau chez soi : on le dépose ; sinon on attend près de la base
     if (ship.slot % 4 !== 3) { // attaquant (3 sur 4)
-      if (theirs.state === "carried") return { x: base.x, y: base.y }; // un équipier l'a : on protège le retour
+      if (theirs.state === "carried") { const c = w.ships[theirs.by]; return c && c !== ship ? { x: c.x + (base.x - c.x) * 0.15, y: c.y + (base.y - c.y) * 0.15 } : { x: base.x, y: base.y }; } // un équipier l'a : on l'escorte vers la base
       const lane = [900, 5100, 3000][ship.slot % 3], eb = F.bases[1 - ship.team]; // chaque attaquant passe par une voie différente (évite la mêlée du centre)
       if (!mem.laneDone && U.dist(ship.x, ship.y, lane, eb.y + (ship.team === 0 ? -900 : 900)) > 500) return { x: lane, y: eb.y + (ship.team === 0 ? -900 : 900) };
+      if (!mem.laneDone) mem.laneAt = now;
       mem.laneDone = true;
+      const pack = w.ships.filter((m) => m !== ship && m.alive && m.team === ship.team && m.slot % 4 !== 3 && U.dist(m.x, m.y, ship.x, ship.y) < 800).length; // on attaque groupés, pas au compte-gouttes
+      if (pack < 1 && now - mem.laneAt < 30 && U.dist(ship.x, ship.y, theirs.x, theirs.y) > 1100) return { x: ship.x, y: ship.y };
       return { x: theirs.x, y: theirs.y };
     }
     if (mine.state !== "home") return { x: mine.x, y: mine.y }; // défenseur : poursuit le voleur ou ramène le drapeau lâché
@@ -155,6 +158,19 @@
     if (ship.lastHit && ship.lastHit.t > mem.lastHitSeen) {
       mem.lastHitSeen = ship.lastHit.t;
       if (!target) { mem.wp = { x: ship.lastHit.x, y: ship.lastHit.y }; mem.wpUntil = now + 15; }
+    }
+
+    // --- équipements déposables (furtif, éclaireur, porte-avions) : mines derrière soi quand on est suivi, tourelle quand on est blessé, radar au calme
+    if (ship.dep.some((n) => n > 0) && ship.drel <= 0 && now >= (mem.nextDep || 0)) {
+      const near = cands.filter((t) => U.dist(ship.x, ship.y, t.x, t.y) < 1000).sort((a, b) => U.dist(ship.x, ship.y, a.x, a.y) - U.dist(ship.x, ship.y, b.x, b.y))[0];
+      let k = -1;
+      if (near && near.cls === "sousmarin" && ship.dep[1] > 0) k = 1;
+      else if (near && ship.dep[0] > 0 && U.dist(ship.x, ship.y, near.x, near.y) > 300) k = 0;
+      else if (ship.hp < ship.cfg.hp * 0.6 && ship.dep[3] > 0) k = 3;
+      else if (!near && ship.dep[2] > 0 && now > 20) k = 2;
+      else if (near && ship.dep[3] > 0 && U.dist(ship.x, ship.y, near.x, near.y) > 500) k = 3;
+      if (k >= 0) w.deploy(ship, k);
+      mem.nextDep = now + 7 + mem.rand() * 8;
     }
 
     let desired = ship.h, thr = 0.8, fire = false, aim = null, wpn = 0;

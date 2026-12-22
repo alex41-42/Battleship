@@ -99,14 +99,25 @@ const HUD = (() => {
     }
 
     // ------------------------------------------------------- jauges du navire
+    /**
+     * Zone du bas : une seule colonne centrée (barre de vie, boutons d'armes et d'équipements ont la MÊME largeur),
+     * limitée par le radar à gauche et, pour le porte-avions, par la carte à droite : rien ne déborde, quelle que soit la fenêtre.
+     */
+    function panel(me) {
+        const R = Math.round(Math.min(120, SCREEN_HEIGHT * 0.17)), left = 16 + 2 * R + 26;
+        const right = me && me.cfg.carrier ? mapRect().s + 30 : 26, m = Math.max(left, right);
+        const w = Math.max(240, Math.min(640, SCREEN_WIDTH - 2 * m));
+        return { x: SCREEN_WIDTH / 2 - w / 2, w };
+    }
+    /** Taille de police qui fait tenir `label` (police à chasse fixe) dans `w` pixels. */
+    const fitSize = (label, w, max = 12) => Math.max(8, Math.min(max, Math.floor((w - 8) / (label.length * 0.6))));
     function gauges(me) {
-        const w = Math.min(360, SCREEN_WIDTH - 340), x = SCREEN_WIDTH / 2 - w / 2, y = SCREEN_HEIGHT - 70;
-        if (w < 160) return;
+        const { x, w } = panel(me), y = SCREEN_HEIGHT - 64;
         const hpF = me.hp / me.cfg.hp;
         bar(x, y, w, 16, hpF, hpF > 0.5 ? "#4cc46a" : hpF > 0.25 ? "#e0b13a" : "#d9483b");
         if (me.regen) { // réparation en cours : liseré vert pulsé + texte
             ctx.strokeStyle = `rgba(120,255,160,${0.5 + 0.4 * Math.sin(performance.now() / 200)})`; ctx.lineWidth = 2; ctx.strokeRect(x - 2, y - 2, w + 4, 20);
-            drawText(ctx, me.regen === 2 ? "À L'ABRI · réparation rapide" : "réparation", x + w + 8, y + 13, 12, [120, 255, 160]);
+            drawText(ctx, me.regen === 2 ? "À L'ABRI · réparation rapide" : "réparation", x + w - 4 - (me.regen === 2 ? 190 : 80), y - 6, 12, [120, 255, 160]);
         }
         drawText(ctx, `${Math.max(0, Math.round(me.hp))} / ${me.cfg.hp}`, x + w / 2, y + 13, 12, [255, 255, 255], 1, true);
         // canons : une barre par tourelle (pleine = prête)
@@ -132,8 +143,7 @@ const HUD = (() => {
     /** Armes de la classe dans l'ordre des touches 1, 2, 3, 4 : 0 canons, 1 missiles (frappe pour le porte-avions), 2 torpilles, 3 téléguidé. */
     const slotIds = (cfg) => (cfg.carrier ? [0, 1, 3, 4] : cfg.guided > 0 ? [0, 1, 2, 3, 4] : [0, 1, 2, 4]);
     function weapons(me) {
-        const w = Math.min(120, (SCREEN_WIDTH - 340) / 3), y = SCREEN_HEIGHT - 112;
-        if (w < 70) return;
+        const P = panel(me), y = SCREEN_HEIGHT - 102;
         const defs = {
             0: { label: "Canons", n: "∞", ready: me.cfg.carrier || me.depth <= Cfg.SHALLOW, rel: Math.min(...me.rel) / me.cfg.reload },
             1: me.cfg.carrier ? { label: "Frappe", n: me.ammo[0], ready: me.ammo[0] > 0, rel: me.wrel[0] / Cfg.STRIKE.reload }
@@ -142,18 +152,28 @@ const HUD = (() => {
             3: !me.cfg.carrier ? { label: "Torp.guidée", n: me.ammo[2], ready: me.ammo[2] > 0, rel: me.wrel[2] / Cfg.GUIDED_TORP.reload } : { label: "Guidé", n: me.ammo[2], ready: me.ammo[2] > 0, rel: me.wrel[2] / Cfg.GUIDED.reload },
         };
         defs[4] = { label: "Anti-sm", n: me.ammo[3], ready: me.ammo[3] > 0, rel: me.wrel[3] / Cfg.ASW.reload };
-        const ids = slotIds(me.cfg), n = ids.length, w2 = Math.min(120, (SCREEN_WIDTH - 340) / n), xs = SCREEN_WIDTH / 2 - (w2 * n + 4 * (n - 1)) / 2;
+        const ids = slotIds(me.cfg), n = ids.length, gap = 4, w2 = (P.w - gap * (n - 1)) / n, xs = P.x;
         ids.forEach((id, i) => {
-            const s = defs[id], x = xs + i * (w2 + 4);
-            if (button(`${i + 1} ${s.label} ${s.n}`, x, y, w2, 26, { active: BATTLE.wpn === id, enabled: s.ready, size: 12 })) BATTLE.wpn = id;
+            const s = defs[id], x = xs + i * (w2 + gap), label = `${i + 1} ${s.label} ${s.n}`;
+            if (button(label, x, y, w2, 26, { active: BATTLE.wpn === id, enabled: s.ready, size: fitSize(label, w2) })) BATTLE.wpn = id;
             bar(x, y + 26, w2, 4, s.ready ? 1 - s.rel : 0, s.rel > 0 ? "#a77f2b" : "#ffd75a");
         });
-        block(xs, y, w2 * n + 4 * (n - 1), 30);
-        if (me.cfg.canDive) { // jauge de profondeur : X plonge / remonte
-            const dx = xs + w2 * n + 4 * (n - 1) + 12;
-            bar(dx, y, 12, 30, me.depth, "#3b7fd9");
-            drawText(ctx, me.depth > 0.95 ? "plongé" : me.depth < 0.05 ? "surface" : "...", dx + 18, y + 12, 11, ThemeColors.text);
-            drawText(ctx, "X", dx + 18, y + 26, 11, [255, 215, 90]);
+        block(xs, y, P.w, 30);
+        // équipements déposables : R mines de surface, T mines anti-sous-marines, F radar portatif, G tourelle
+        if (me.cfg.deploy.some((c) => c > 0)) {
+            const names = ["Mine", "Mine A-SM", "Radar", "Tourelle"], keys = ["R", "T", "F", "G"], items = [0, 1, 2, 3].filter((k) => me.cfg.deploy[k] > 0);
+            const bw = (P.w - gap * (items.length - 1)) / items.length, ry = y - 28, can = me.drel <= 0;
+            items.forEach((k, i) => {
+                const label = `${keys[k]} ${names[k]} ${me.dep[k]}`, x = xs + i * (bw + gap);
+                if (button(label, x, ry, bw, 22, { enabled: me.dep[k] > 0 && can, size: fitSize(label, bw, 11) })) { BATTLE.dseq = (BATTLE.dseq || 0) + 1; BATTLE.dk = k; }
+            });
+            block(xs, ry, P.w, 22);
+        }
+        if (me.cfg.canDive) { // jauge de profondeur à gauche de la colonne : X plonge / remonte
+            const dx = xs - 16;
+            bar(dx, y, 10, 30, me.depth, "#3b7fd9");
+            drawText(ctx, "X", dx + 1, y + 44, 11, [255, 215, 90]);
+            drawText(ctx, me.depth > 0.95 ? "plongé" : me.depth < 0.05 ? "surface" : "...", xs + P.w - 56, y - 6, 11, ThemeColors.text);
         }
     }
 
